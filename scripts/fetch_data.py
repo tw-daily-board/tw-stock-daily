@@ -659,6 +659,10 @@ def main():
     while True:
         try:
             out = build()
+            # 市場強弱這次抓失敗（例如晚間重跑時證交所斷線），但前一次已有同一天的資料：保留，不要用空值蓋掉
+            if out.get("market_breadth") is None and old and (old.get("market_breadth") or {}).get("date") == out["date"]:
+                print(f"市場強弱沿用本日稍早的資料（{out['date']}）", file=sys.stderr)
+                out["market_breadth"] = old["market_breadth"]
             break
         except NotReady as e:
             if time.time() + 600 < deadline:
