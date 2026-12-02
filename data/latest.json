@@ -331,7 +331,7 @@
    }
   ]
  },
- "updated_at": "2026-12-02T20:28:12+08:00",
+ "updated_at": "2026-12-02T21:02:39+08:00",
  "inst_dates": [
   "2026-12-02",
   "2026-12-01",
@@ -4961,15 +4961,45 @@
     "combo_span": 1000
    }
   },
-  "updated_at": "2026-12-02T20:28:40+08:00"
+  "updated_at": "2026-12-02T21:03:51+08:00"
  },
  "signals": {
   "date": "2026-12-02",
   "fut_date": "2026-12-02",
-  "chips_date": null,
+  "chips_date": "2026-12-02",
   "trend_date": "2026-12-02",
-  "generated_at": "2026-12-02T20:29:33+08:00",
+  "generated_at": "2026-12-02T21:04:56+08:00",
   "items": [
+   {
+    "group": "現貨法人",
+    "name": "外資現貨",
+    "value": "-2.67 億",
+    "detail": "連續賣超 1 天；近 10 日累計 -2,798.76 億",
+    "bias": 0,
+    "dim": "spot",
+    "term": "short",
+    "scored": true
+   },
+   {
+    "group": "現貨法人",
+    "name": "投信現貨",
+    "value": "+49.14 億",
+    "detail": "連續買超 7 天；近 10 日累計 +1,293.55 億",
+    "bias": 1,
+    "dim": "spot",
+    "term": "short",
+    "scored": true
+   },
+   {
+    "group": "現貨法人",
+    "name": "自營商現貨",
+    "value": "-56.95 億",
+    "detail": "連續賣超 1 天；近 10 日累計 -1,560.77 億",
+    "bias": 0,
+    "dim": null,
+    "term": "short",
+    "scored": false
+   },
    {
     "group": "現貨法人",
     "name": "台積電外資",
@@ -4993,12 +5023,12 @@
    {
     "group": "借券賣出",
     "name": "全市場借券賣出餘額",
-    "value": "尚未公布",
-    "detail": "借券賣出餘額約晚上 9 點後公布",
-    "bias": 0,
-    "dim": null,
+    "value": "-97,790 張",
+    "detail": "餘額 15,051,951 張（-0.65%）；當日借券賣出 36,004 張、還券 133,798 張；餘額增加代表放空部位變多",
+    "bias": 1,
+    "dim": "spot",
     "term": "short",
-    "scored": false
+    "scored": true
    },
    {
     "group": "市場廣度",
@@ -5042,9 +5072,19 @@
    },
    {
     "group": "融資融券",
-    "name": "融資融券",
-    "value": "尚未公布",
-    "detail": "2026-12-02 上市融資融券尚未公布",
+    "name": "融資餘額（上市＋上櫃）",
+    "value": "+3.62 億",
+    "detail": "餘額 5,654 億；連續增加 3 天；近 9 日 -663.55 億；指數下跌但融資增加（散戶逢低承接，籌碼較亂）",
+    "bias": -1,
+    "dim": "sentiment",
+    "term": "short",
+    "scored": true
+   },
+   {
+    "group": "融資融券",
+    "name": "券資比（上市）",
+    "value": "2.35%",
+    "detail": "融券 202,320 張／融資 8,626,386 張；前一日 2.19%",
     "bias": 0,
     "dim": null,
     "term": "short",
@@ -5133,9 +5173,19 @@
    {
     "group": "現貨法人",
     "name": "外資現貨 20 日累計（上市）",
-    "value": "-7,549 億",
-    "detail": "近 19 個有資料的交易日；平均每日 -397 億",
+    "value": "-7,552 億",
+    "detail": "近 20 個有資料的交易日；平均每日 -378 億",
     "bias": -1,
+    "dim": "spot",
+    "term": "mid",
+    "scored": true
+   },
+   {
+    "group": "借券賣出",
+    "name": "全市場借券賣出餘額 5 日變化",
+    "value": "-1.75%",
+    "detail": "11/25 起 -268,652 張；增加代表放空部位變多",
+    "bias": 1,
     "dim": "spot",
     "term": "mid",
     "scored": true
@@ -5147,6 +5197,16 @@
     "detail": "60 日區間 -110,584～-74,081 口，目前在第 3 百分位；20 日變化 -14,428 口；接近區間高檔（淨空最少）偏多、低檔偏空",
     "bias": -1,
     "dim": "fut",
+    "term": "mid",
+    "scored": true
+   },
+   {
+    "group": "市場廣度",
+    "name": "騰落線 vs 指數（20 日）",
+    "value": "-4,272 家",
+    "detail": "指數 20 日 -1,697 點；與指數同方向",
+    "bias": -1,
+    "dim": "breadth",
     "term": "mid",
     "scored": true
    },
@@ -5172,6 +5232,16 @@
    },
    {
     "group": "情緒槓桿",
+    "name": "融資餘額 60 日位置（反向）",
+    "value": "5,654 億",
+    "detail": "60 日區間 5,602～8,817 億，目前在第 10 百分位；融資在高檔代表槓桿偏高，視為偏空",
+    "bias": 1,
+    "dim": "sentiment",
+    "term": "mid",
+    "scored": true
+   },
+   {
+    "group": "情緒槓桿",
     "name": "台指 VIX 60 日位置（反向）",
     "value": "42.01",
     "detail": "60 日區間 21.22～58.38，目前在第 78 百分位；20 日歷史波動率 65.03%（VIX 低於實際波動 23.02 個百分點）；VIX 高代表市場恐慌、選擇權保費貴，反向視為偏多；過低代表過度安心，視為偏空",
@@ -5185,17 +5255,17 @@
    "short": {
     "name": "短線",
     "verdict": "偏多",
-    "bull": 3,
+    "bull": 2,
     "bear": 0,
-    "neutral": 1,
+    "neutral": 2,
     "dims": [
      {
       "key": "spot",
       "name": "現貨籌碼",
       "lean": 1,
-      "bull": 2,
+      "bull": 4,
       "bear": 0,
-      "n": 2
+      "n": 5
      },
      {
       "key": "fut",
@@ -5216,10 +5286,10 @@
      {
       "key": "sentiment",
       "name": "情緒槓桿",
-      "lean": 1,
+      "lean": 0,
       "bull": 1,
-      "bear": 0,
-      "n": 2
+      "bear": 1,
+      "n": 3
      }
     ]
    },
@@ -5228,7 +5298,7 @@
     "verdict": "多空互見",
     "bull": 1,
     "bear": 2,
-    "neutral": 1,
+    "neutral": 2,
     "dims": [
      {
       "key": "position",
@@ -5241,10 +5311,10 @@
      {
       "key": "spot",
       "name": "現貨籌碼",
-      "lean": -1,
-      "bull": 0,
+      "lean": 0,
+      "bull": 1,
       "bear": 1,
-      "n": 1
+      "n": 2
      },
      {
       "key": "fut",
@@ -5255,21 +5325,51 @@
       "n": 1
      },
      {
+      "key": "breadth",
+      "name": "市場廣度",
+      "lean": -1,
+      "bull": 0,
+      "bear": 1,
+      "n": 1
+     },
+     {
       "key": "sentiment",
       "name": "情緒槓桿",
       "lean": 1,
-      "bull": 1,
+      "bull": 2,
       "bear": 0,
-      "n": 3
+      "n": 4
      }
     ]
    }
   },
-  "sbl": null,
+  "sbl": {
+   "date": "2026-12-02",
+   "bal": 15051951,
+   "chg": -97790,
+   "pct": -0.65,
+   "top": [
+    {
+     "code": "2303",
+     "name": "聯電",
+     "d1": 1760
+    },
+    {
+     "code": "1802",
+     "name": "台玻",
+     "d1": 1420
+    },
+    {
+     "code": "3481",
+     "name": "群創",
+     "d1": 1377
+    }
+   ]
+  },
   "score": {
-   "bull": 3,
+   "bull": 2,
    "bear": 0,
-   "neutral": 1,
+   "neutral": 2,
    "verdict": "偏多"
   }
  }
