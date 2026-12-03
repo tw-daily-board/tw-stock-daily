@@ -31,13 +31,22 @@ def night(d):
     out = []
     for code, name in NIGHT:
         rows = fetch_fut.day_rows("futDataDown", f"down_type=1&commodity_id={code}&commodity_id2=&{fetch_fut.rng(d)}", d, f"{code} 夜盤")
-        rows = [r for r in rows if r["契約"] == code and r["交易時段"] == "盤後" and r["到期月份(週別)"].isdigit()
-                and fetch_fut.fnum(r["收盤價"]) is not None]
+        rows = [r for r in rows if r["契約"] == code and r["交易時段"] == "盤後" and r["到期月份(週別)"].strip().isdigit()]
         if not rows:
             raise fetch_fut.NotPublished(f"期交所 {d} {code} 夜盤尚未公布")
+        traded = [r for r in rows if fetch_fut.fnum(r["收盤價"]) is not None]
+        if not traded:
+            if code == "TX":   # 台指期夜盤不可能整晚沒成交，視為資料還沒齊
+                raise fetch_fut.NotPublished(f"期交所 {d} {code} 夜盤尚未公布（各月份都沒有收盤價）")
+            # 已公布、但整晚 0 口成交（例如金融期冷門）：照實標示無成交，不卡住整個盤前
+            r = min(rows, key=lambda r: r["到期月份(週別)"])
+            out.append({"code": code, "name": name, "month": r["到期月份(週別)"].strip(), "open": None, "high": None,
+                        "low": None, "close": None, "change": None, "pct": None, "volume": 0, "no_trade": True})
+            continue
+        rows = traded
         r = min(rows, key=lambda r: r["到期月份(週別)"])
         close, chg = fetch_fut.fnum(r["收盤價"]), fetch_fut.fnum(r["漲跌價"])
-        out.append({"code": code, "name": name, "month": r["到期月份(週別)"], "open": fetch_fut.fnum(r["開盤價"]),
+        out.append({"code": code, "name": name, "month": r["到期月份(週別)"].strip(), "open": fetch_fut.fnum(r["開盤價"]),
                     "high": fetch_fut.fnum(r["最高價"]), "low": fetch_fut.fnum(r["最低價"]), "close": close, "change": chg,
                     "pct": round(chg / (close - chg) * 100, 2) if chg is not None and close - chg else None,
                     "volume": int(fetch_fut.fnum(r["成交量"]) or 0)})
