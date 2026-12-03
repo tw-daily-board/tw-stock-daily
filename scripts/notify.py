@@ -66,6 +66,9 @@ def msg_pre(today):
     sess = f"{mdw(p['night_from'])} 15:00～05:00" if p.get("night_from") else "前一晚"
     L.append(f"<b>【期貨夜盤】</b>{esc(sess)}")
     for r in p["night"]:
+        if r.get("no_trade"):
+            L.append(f"⚪ {esc(r['name'])} 夜盤無成交")
+            continue
         L.append(f"{mark(r['change'])} {esc(r['name'])} {num(r['close'], 2 if r['close'] % 1 else 0)}　{sg(r['change'], 2 if r['close'] % 1 else 0)}（{sg(r['pct'], 2)}%）")
     ni = p.get("night_inst")
     if ni:
