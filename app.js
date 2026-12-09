@@ -846,19 +846,13 @@ function renderExr() {
     <div class="sc">${t.html}<p class="fn">資料來源：證交所「除權除息預告表」、櫃買中心「上櫃股票除權除息預告表」。收盤價與殖利率用 ${ev.close_date || "-"} 收盤價計算（除息當天參考價會扣掉股利）；現金殖利率＝現金股利÷收盤價，只算這一次配發。灰色為已除權息（保留 3 天），底色為今天。</p></div>`;
 }
 
-// ---- 新資料（預覽）：外資持股比率、庫藏股、景氣指標 ----
-const ND_PARTS = [["fh", "外資持股比率"], ["bb", "庫藏股"], ["mac", "景氣指標"]];
+// ---- 外資持股比率（籌碼 → 外資持股）、庫藏股（事件 → 庫藏股）、景氣指標（大盤 → 趨勢下方） ----
 const FH_MODES = [["d20", "20 日增加", "d20", -1], ["d5", "5 日增加", "d5", -1], ["d20r", "20 日減少", "d20", 1], ["streak", "連續增加", "streak", -1],
   ["hi", "創區間新高", "d20", -1], ["avail", "接近投資上限", "avail", 1]];
-const ndState = { part: "fh", mode: "d20", bbv: "active" };
+const ndState = { mode: "d20", bbv: "active" };
 const ppt = k => r => r[k] == null ? td("-") : `<td class="${cls(r[k])}">${sg(r[k], 2)}</td>`;
-function renderNd() {
-  const nav = `<div class="sc opt"><nav class="optnav">${ND_PARTS.map(([k, t]) => btn("data-ndp", k, t, ndState.part === k)).join("")}</nav>
-    <p class="behind">這是預覽分頁：三項新資料先放在這裡，確認內容後再決定併入哪個分頁。</p></div>`;
-  return nav + (ndState.part === "fh" ? ndForeign() : ndState.part === "bb" ? ndBuyback() : ndMacro());
-}
 function ndForeign() {
-  const f = need("foreign", ["nd"]);
+  const f = need("foreign", ["fh"]);
   if (!f) return '<div class="empty">載入中…</div>';
   if (f.error) return '<div class="empty">外資持股比率尚未產生，之後排程會自動補上。</div>';
   const s = ndState, m = FH_MODES.find(x => x[0] === s.mode) || FH_MODES[0];
@@ -882,7 +876,7 @@ const BB_PURPOSE = s => /員工/.test(s) ? "轉讓員工" : /信用|股東權益
 const bbPos = r => r.close == null || r.lo == null ? td("-") : r.close < r.lo ? `<td class="up">低於下限 ${num((r.lo / r.close - 1) * 100, 1)}%</td>`
   : r.close > r.hi ? `<td class="down">高於上限 ${num((r.close / r.hi - 1) * 100, 1)}%</td>` : `<td>區間內（距下限 ${num((r.close / r.lo - 1) * 100, 1)}%）</td>`;
 function ndBuyback() {
-  const b = need("buyback", ["nd"]);
+  const b = need("buyback", ["bb"]);
   if (!b) return '<div class="empty">載入中…</div>';
   if (b.error) return '<div class="empty">庫藏股資料尚未產生，之後排程會自動補上。</div>';
   const act = ndState.bbv === "active";
@@ -908,7 +902,7 @@ function ndBuyback() {
 const LIGHT_C = { "紅": "#d93025", "黃紅": "#f08c00", "綠": "#2b9348", "黃藍": "#4fa3d1", "藍": "#1f5fbf" };
 const dot = l => `<span class="lt"><span class="ldot" style="background:${LIGHT_C[l] || "#999"}"></span>${l}</span>`;
 function ndMacro() {
-  const m = need("macro", ["nd"]);
+  const m = need("macro", ["trend"]);
   if (!m) return '<div class="empty">載入中…</div>';
   if (m.error) return '<div class="empty">景氣指標尚未產生，之後排程會自動補上。</div>';
   const by = {};
@@ -1139,7 +1133,6 @@ function bindNew(box) {
   set("[data-nh]", () => { newsState.hot = !newsState.hot; newsState.n = NEWS_PAGE; });
   box.querySelectorAll("[data-nmore]").forEach(b => b.onclick = () => { const y = scrollY; newsState.n += NEWS_PAGE; render(); scrollTo(0, y); });
   set("[data-xk]", b => { exrState.kind = b.dataset.xk; });
-  set("[data-ndp]", b => { ndState.part = b.dataset.ndp; });
   set("[data-fhm]", b => { ndState.mode = b.dataset.fhm; delete tsort.fh; });
   set("[data-bbv]", b => { ndState.bbv = b.dataset.bbv; });
   set("[data-bm]", b => { sblState.mode = b.dataset.bm; delete tsort.sbl; });
@@ -1381,7 +1374,7 @@ function renderSS(box) {
   bindSSChart(res);
 }
 
-const NEW_TABS = { nd: renderNd, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: renderTrend };
+const NEW_TABS = { fh: ndForeign, bb: ndBuyback, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1475,12 +1468,12 @@ siteSel.onchange = () => {
 // 圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
 const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const GROUPS = [
-  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["pre", "盤前速覽"], ["sig", "綜合訊號"], ["nd", "新資料預覽"]]],
+  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["pre", "盤前速覽"], ["sig", "綜合訊號"]]],
   ["mkt", "大盤", ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), [["mkt", "市場強弱"], ["trend", "趨勢"]]],
   ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"]]],
-  ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
+  ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
   ["pick", "選股", ICON('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), [["val", "營收估值"], ["lt", "長期體質"], ["scr", "籌碼篩選"], ["ss", "個股查詢"]]],
-  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"]]],
+  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"], ["bb", "庫藏股"]]],
   ["dt", "當沖", ICON('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), [["dt", "當沖觀察"]]],
 ];
 const groupOf = t => GROUPS.find(g => g[3].some(([k]) => k === t)) || GROUPS[0];
