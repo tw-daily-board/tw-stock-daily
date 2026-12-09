@@ -894,7 +894,7 @@ function ndBuyback() {
     ["lo", "價格區間", r => td(r.lo == null ? "-" : `${num(r.lo, r.lo % 1 ? 2 : 0)}～${num(r.hi, r.hi % 1 ? 2 : 0)}`)],
     ["close", "收盤價", tdNum("close", 2)], ["pos", "收盤 vs 區間", bbPos], ["bought", "已買回(張)", r => td(r.bought == null ? '<span class="mute2">未公告</span>' : num(r.bought))],
   ] : [
-    ["dd", "結束公告", r => td(r.dd ? md(r.dd) : "-")], ["code", "代號", tdCode], ["name", "名稱", tdName],
+    ["dd", "結束公告", r => td(r.dd ? md(r.dd) : "-")], ["code", "代號", tdCode], ["name", "名稱", tdName], ["purpose", "目的", r => td(BB_PURPOSE(r.purpose))],
     ["qty", "預定張數", tdNum("qty")], ["bought", "實際買回", tdNum("bought")], ["rate", "執行率", r => td(r.rate == null ? "-" : num(r.rate, 0) + "%")],
     ["avg", "買回均價", r => td(r.done?.avg == null ? "-" : num(r.done.avg, 2))], ["close", "收盤價", tdNum("close", 2)],
     ["reason", "未完成原因", r => `<td class="lft">${r.done?.reason ? esc(r.done.reason.slice(0, 40)) + (r.done.reason.length > 40 ? "…" : "") : r.done ? "-" : '<span class="mute2">期滿未公告</span>'}</td>`],
@@ -906,7 +906,7 @@ function ndBuyback() {
     <div class="sc">${t.html}<p class="fn">資料來源：證交所、櫃買中心每日重大訊息中的庫藏股公告（董事會決議買回、買回達 3 億元或 2%、執行完畢）。目前從 ${b.since} 起累積，之前公告、仍在進行中的計畫只有在發布執行完畢時才會出現。已買回只有公司公告時才知道（買回達 3 億元或 2%、執行完畢），不是每天的實際進度。收盤低於價格區間下限時，公司通常會繼續買回；高於上限時暫停買回。</p></div>`;
 }
 const LIGHT_C = { "紅": "#d93025", "黃紅": "#f08c00", "綠": "#2b9348", "黃藍": "#4fa3d1", "藍": "#1f5fbf" };
-const dot = l => `<span class="ldot" style="background:${LIGHT_C[l] || "#999"}"></span>${l}`;
+const dot = l => `<span class="lt"><span class="ldot" style="background:${LIGHT_C[l] || "#999"}"></span>${l}</span>`;
 function ndMacro() {
   const m = need("macro", ["nd"]);
   if (!m) return '<div class="empty">載入中…</div>';
