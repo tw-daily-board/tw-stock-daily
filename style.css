@@ -534,3 +534,12 @@ h3.obh{margin:14px 0 6px;font-size:14px;display:flex;align-items:center;gap:6px}
 h3.obh i{display:inline-block;width:10px;height:10px;border-radius:2px}
 table.obt td.name.call{color:var(--call)}table.obt td.name.put{color:var(--put)}
 table.obt{width:100%}
+/* 新資料預覽 */
+.ldot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.cards.mac{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 14px 10px}
+.cards.mac>div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cards.mac h3{margin:0 0 4px;font-size:13px;color:var(--mute);font-weight:500}
+.cards.mac .bd{margin:0;font-size:20px;font-weight:600}
+.cards.mac .mute{margin:4px 0 0;font-size:12px}
+table.ft td.lft{text-align:left;white-space:normal;min-width:180px}
+@media (max-width:600px){.cards.mac{grid-template-columns:1fr 1fr;padding:0 12px 10px}.cards.mac .bd{font-size:17px}}

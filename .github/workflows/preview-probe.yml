@@ -1,0 +1,49 @@
+# 預覽專用（合併到 main 前會刪掉）：在 Actions 上抓證交所資料做預覽，只上傳成 artifact，不提交、不部署
+name: preview-probe
+on:
+  push:
+    branches: ["preview/new-data"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 抓外資持股、庫藏股、景氣指標
+        run: |
+          python - <<'PY'
+          import sys, json
+          from datetime import date
+          sys.path.insert(0, "scripts")
+          import fetch_data as fd, fetch_market, fetch_foreign, fetch_buyback, fetch_macro
+          d, quotes = fd.fetch_twse_quotes()
+          quotes.update({c: q for c, q in fd.fetch_tpex_quotes(d).items() if c not in quotes})
+          turnover = fetch_market.fetch_turnover(fd.get_json, d, fd.REQUEST_GAP, months=4)
+          dates = [date.fromisoformat(r["date"]) for r in reversed(turnover)]
+          print("交易日", d, "行情", len(quotes), "交易日清單", dates[:3])
+          fetch_foreign.MAX_BACKFILL = 60
+          o = fetch_foreign.update(fd.get_json, dates, quotes, fd.is_common_stock, fd.REQUEST_GAP, fd.warn)
+          print("外資持股", o["date"], o["days"], "天", len(o["rows"]), "檔")
+          for r in o["rows"]:
+              if r["code"] in ("2330", "2317", "2454", "2881", "6488"):
+                  print(r)
+          b = fetch_buyback.update(d, quotes)
+          print("庫藏股 進行中", len(b["active"]), "結束", len(b["ended"]))
+          m = fetch_macro.update(fd.get_text, fd.get_bytes, fd.get_json, fd.warn)
+          print("景氣", m["signal"][-1], m["pmi"][-1], m["orders"][-1])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: preview-data
+          path: |
+            data/foreign.json
+            data/foreign
+            data/buyback.json
+            data/macro.json
+          retention-days: 3
