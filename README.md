@@ -44,6 +44,9 @@
 - `scripts/fetch_trend.py`：近 60 個交易日趨勢 → `data/trend.json`（期交所用區間查詢，現貨每日快取）
 - `scripts/fetch_world.py`：國際市場（Yahoo Finance 圖表介面為主、Nasdaq.com 報價介面備援；皆為公開但非官方，使用者同意使用）
 - `scripts/fetch_pre.py`：盤前速覽（夜盤、匯率、今日事件）→ `data/pre.json`
+- `scripts/fetch_foreign.py`：外資持股比率（證交所 MI_QFIIS＋櫃買僑外資持股比例，全市場）→ `data/foreign.json`：持股比率、1／5／20 日變化（百分點）、連續增減、創區間新高、尚可投資比率
+- `scripts/fetch_buyback.py`：庫藏股買回（解析已累積的重大訊息：董事會決議、買回達 3 億元或 2%、執行完畢，不另外連線）→ `data/buyback.json`，狀態存 `data/buyback/state.json`（重大訊息只留 10 天，計畫要自己記住）
+- `scripts/fetch_macro.py`：景氣指標（國發會景氣對策信號與領先／同時指標、國發會 PMI／NMI、經濟部外銷訂單，皆為政府資料開放平臺官方檔案，每月）→ `data/macro.json`；單項失敗沿用上次並警告
 - 只用 Python 標準函式庫
 
 ## 資料快取（不放上網站）
@@ -59,6 +62,8 @@
 - `data/margin/`：每日個股融資融券餘額、限額、資券互抵（張），6 個交易日
 - `data/trend/`：每日外資現貨買賣超、融資餘額、漲跌家數（趨勢用），60 個交易日；第一次回補每次最多 30 天
 - `data/tdcc/`：每週集保持股分級（千張以上%、人數、400 張以上%、總人數），13 週
+- `data/foreign/`：每日外資持股比率 [持股%, 尚可投資%, 法令上限%]（上市＋上櫃），60 個交易日；缺的日子每次最多回補 25 天
+- `data/buyback/`：庫藏股買回計畫狀態（結束後保留 30 天）
 
 ## 資料檢查
 - 外資＝外陸資＋外資自營商；自營商＝自行買賣＋避險；寫入前檢查 外資＋投信＋自營商＝合計、自行買賣＋避險＝自營商，對不上就報錯
