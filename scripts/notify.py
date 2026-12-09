@@ -10,6 +10,7 @@
 """
 import html
 import json
+import re
 import os
 import sys
 import time
@@ -173,6 +174,10 @@ def msg_margin(today):
             if i["group"] in ("期貨", "選擇權") or i["name"] == "外資現貨":
                 d = i["detail"] if i["name"].startswith("最近結算") else i["detail"].split("；")[0]
                 extra = "｜" + esc(d.replace("（淨未平倉金額）", ""))
+            elif "60 日位置" in i["name"]:
+                m = re.search(r"第 \d+ 百分位", i["detail"])   # 只推數值看不出為何偏多／偏空，補上在 60 日區間的位置
+                if m:
+                    extra = "｜" + m.group(0)
             L.append(f"{DOT[i['bias']] if i['scored'] else 'ℹ️'} {esc(i['name'])}：{esc(i['value'])}{extra}")
     L += ["", "<b>【融資摘要】</b>"] + margin_brief(today)
     L += ["", "🔴偏多 🟢偏空 ⚪中性 ℹ️參考（不計分）；固定規則計算，非投資建議",
