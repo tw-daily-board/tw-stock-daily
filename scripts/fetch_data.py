@@ -53,6 +53,11 @@ class NotReady(RuntimeError):
 
 def get_text(url, retries=4):
     """回傳文字內容；HTTP 失敗或例外時重試，最後丟出含狀態碼與回應開頭的錯誤。"""
+    return get_bytes(url, retries).decode("utf-8-sig")
+
+
+def get_bytes(url, retries=4):
+    """回傳原始內容（ZIP 等二進位檔用）；重試規則同 get_text。"""
     last = None
     for i in range(retries):
         status, body = None, b""
@@ -62,7 +67,7 @@ def get_text(url, retries=4):
                 status, body = r.status, r.read()
                 if r.headers.get("Content-Encoding") == "gzip":
                     body = gzip.decompress(body)
-            return body.decode("utf-8-sig")
+            return body
         except Exception as e:  # noqa: BLE001
             if isinstance(e, urllib.error.HTTPError):
                 status, body = e.code, e.read()
@@ -423,6 +428,30 @@ def build():
 
     # 重大訊息、除權息預告：寫到 data/events.json
     update_events()
+
+    # 外資持股比率（上市＋上櫃全市場，每日快取 data/foreign）：寫到 data/foreign.json
+    import fetch_foreign
+    try:
+        if not turnover:
+            raise RuntimeError("沒有交易日清單")
+        fetch_foreign.update(get_json, [date.fromisoformat(r["date"]) for r in reversed(turnover)],
+                             quotes, is_common_stock, REQUEST_GAP, warn)
+    except Exception as e:  # noqa: BLE001
+        warn("外資持股比率未更新", e)
+
+    # 庫藏股買回（解析上面累積的重大訊息，不另外連線）：寫到 data/buyback.json
+    import fetch_buyback
+    try:
+        fetch_buyback.update(trade_date, quotes)
+    except Exception as e:  # noqa: BLE001
+        warn("庫藏股資料未更新", e)
+
+    # 景氣指標（國發會燈號、PMI、外銷訂單，每月）：寫到 data/macro.json
+    import fetch_macro
+    try:
+        fetch_macro.update(get_text, get_bytes, get_json, warn)
+    except Exception as e:  # noqa: BLE001
+        warn("景氣指標未更新", e)
 
     # 千張大戶（集保股權分散表，每週一次）：寫到 data/holders.json
     import fetch_lending

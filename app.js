@@ -846,6 +846,85 @@ function renderExr() {
     <div class="sc">${t.html}<p class="fn">資料來源：證交所「除權除息預告表」、櫃買中心「上櫃股票除權除息預告表」。收盤價與殖利率用 ${ev.close_date || "-"} 收盤價計算（除息當天參考價會扣掉股利）；現金殖利率＝現金股利÷收盤價，只算這一次配發。灰色為已除權息（保留 3 天），底色為今天。</p></div>`;
 }
 
+// ---- 外資持股比率（籌碼 → 外資持股）、庫藏股（事件 → 庫藏股）、景氣指標（大盤 → 趨勢下方） ----
+const FH_MODES = [["d20", "20 日增加", "d20", -1], ["d5", "5 日增加", "d5", -1], ["d20r", "20 日減少", "d20", 1], ["streak", "連續增加", "streak", -1],
+  ["hi", "創區間新高", "d20", -1], ["avail", "接近投資上限", "avail", 1]];
+const ndState = { mode: "d20", bbv: "active" };
+const ppt = k => r => r[k] == null ? td("-") : `<td class="${cls(r[k])}">${sg(r[k], 2)}</td>`;
+function ndForeign() {
+  const f = need("foreign", ["fh"]);
+  if (!f) return '<div class="empty">載入中…</div>';
+  if (f.error) return '<div class="empty">外資持股比率尚未產生，之後排程會自動補上。</div>';
+  const s = ndState, m = FH_MODES.find(x => x[0] === s.mode) || FH_MODES[0];
+  let rows = f.rows.filter(r => r.volume >= 500);
+  if (s.mode === "hi") rows = rows.filter(r => r.hi);
+  if (s.mode === "streak") rows = rows.filter(r => r.streak > 0);
+  if (s.mode === "avail") rows = f.rows.filter(r => r.limit != null && r.limit < 100 || r.avail != null && r.avail < 10);
+  const t = stable("fh", rows, [
+    ["rank", "#", tdRank], ["code", "代號", tdCode], ["name", "名稱", tdName], ["close", "收盤價", tdNum("close", 2)], ["pct", "漲跌幅", tdPct("pct")],
+    ["volume", "成交量", tdNum("volume")], ["fh", "外資持股%", tdNum("fh", 2)], ["d1", "1 日", ppt("d1")], ["d5", "5 日", ppt("d5")], ["d20", "20 日", ppt("d20")],
+    ["streak", "連續", r => r.streak ? `<td class="${cls(r.streak)}">${r.streak > 0 ? "增" : "減"} ${Math.abs(r.streak)} 天</td>` : td("-")],
+    ["avail", "尚可投資%", tdNum("avail", 2)], ["limit", "上限%", tdNum("limit", 0)],
+  ], tsort.fh ? null : { k: m[2], dir: m[3] });
+  const short = f.days < 21 ? `<p class="behind">歷史資料目前只有 ${f.days} 個交易日（${f.first} 起），20 日變化與「創區間新高」要累積到 21 天以上才會完整。</p>` : "";
+  return `<h2 class="sec">外資持股比率（${f.date}）</h2><div class="sc opt">
+    <nav class="optnav">${FH_MODES.map(([k, tt]) => btn("data-fhm", k, tt, s.mode === k)).join("")}</nav>${short}
+    <p class="mute">依「${m[1]}」排序，取前 100 檔${s.mode === "avail" ? "（尚可投資比率低於 10% 或法令上限不是 100%）" : "（只列成交量 500 張以上的普通股）"}；變化單位為百分點。</p></div>
+    <div class="sc">${t.html}<p class="fn">資料來源：證交所「外資及陸資投資持股統計」、櫃買中心「僑外資及陸資持股比例排行表」。外資持股%＝全體外資及陸資持股÷發行股數；1／5／20 日為持股比率較 N 個交易日前的變化（百分點）。連續＝持股比率連續上升（下降）的交易日數。創區間新高＝高於近 ${f.days - 1} 個交易日的最高值（至少要有 ${f.min_hist} 天資料）。尚可投資%＝法令上限－目前持股，越低代表外資越接近買不下去。</p></div>`;
+}
+const BB_PURPOSE = s => /員工/.test(s) ? "轉讓員工" : /信用|股東權益/.test(s) ? "維護信用" : /註銷|銷除/.test(s) ? "註銷" : s ? esc(s.slice(0, 8)) : "-";
+const bbPos = r => r.close == null || r.lo == null ? td("-") : r.close < r.lo ? `<td class="up">低於下限 ${num((r.lo / r.close - 1) * 100, 1)}%</td>`
+  : r.close > r.hi ? `<td class="down">高於上限 ${num((r.close / r.hi - 1) * 100, 1)}%</td>` : `<td>區間內（距下限 ${num((r.close / r.lo - 1) * 100, 1)}%）</td>`;
+function ndBuyback() {
+  const b = need("buyback", ["bb"]);
+  if (!b) return '<div class="empty">載入中…</div>';
+  if (b.error) return '<div class="empty">庫藏股資料尚未產生，之後排程會自動補上。</div>';
+  const act = ndState.bbv === "active";
+  const rows = (act ? b.active : b.ended).map(r => ({ ...r, _cls: r.new ? "td0" : "", rate: r.qty && r.bought != null ? r.bought / r.qty * 100 : null,
+    dd: act ? r.announced || r.start : (r.done || {}).d || r.end }));
+  const cols = act ? [
+    ["dd", "公告日", r => td(r.dd ? md(r.dd) : "-")], ["code", "代號", tdCode], ["name", "名稱", tdName], ["purpose", "目的", r => td(BB_PURPOSE(r.purpose))],
+    ["end", "預定期間", r => td(`${md(r.start)}～${md(r.end)}`)], ["qty", "預定張數", tdNum("qty")], ["ratio", "占股本%", tdNum("ratio", 2)],
+    ["lo", "價格區間", r => td(r.lo == null ? "-" : `${num(r.lo, r.lo % 1 ? 2 : 0)}～${num(r.hi, r.hi % 1 ? 2 : 0)}`)],
+    ["close", "收盤價", tdNum("close", 2)], ["pos", "收盤 vs 區間", bbPos], ["bought", "已買回(張)", r => td(r.bought == null ? '<span class="mute2">未公告</span>' : num(r.bought))],
+  ] : [
+    ["dd", "結束公告", r => td(r.dd ? md(r.dd) : "-")], ["code", "代號", tdCode], ["name", "名稱", tdName], ["purpose", "目的", r => td(BB_PURPOSE(r.purpose))],
+    ["qty", "預定張數", tdNum("qty")], ["bought", "實際買回", tdNum("bought")], ["rate", "執行率", r => td(r.rate == null ? "-" : num(r.rate, 0) + "%")],
+    ["avg", "買回均價", r => td(r.done?.avg == null ? "-" : num(r.done.avg, 2))], ["close", "收盤價", tdNum("close", 2)],
+    ["reason", "未完成原因", r => `<td class="lft">${r.done?.reason ? esc(r.done.reason.slice(0, 40)) + (r.done.reason.length > 40 ? "…" : "") : r.done ? "-" : '<span class="mute2">期滿未公告</span>'}</td>`],
+  ];
+  const t = stable(act ? "bba" : "bbe", rows, cols, { k: "dd", dir: -1 }, 300);
+  return `<h2 class="sec">庫藏股買回（${b.date}）</h2><div class="sc opt">
+    <nav class="optnav">${btn("data-bbv", "active", `進行中（${b.active.length}）`, act)}${btn("data-bbv", "ended", `最近結束（${b.ended.length}）`, !act)}</nav>
+    <p class="mute">${act ? `底色為 ${b.new_days} 天內的新公告。` : `列出最近 ${b.done_days} 天內結束的計畫。`}</p></div>
+    <div class="sc">${t.html}<p class="fn">資料來源：證交所、櫃買中心每日重大訊息中的庫藏股公告（董事會決議買回、買回達 3 億元或 2%、執行完畢）。目前從 ${b.since} 起累積，之前公告、仍在進行中的計畫只有在發布執行完畢時才會出現。已買回只有公司公告時才知道（買回達 3 億元或 2%、執行完畢），不是每天的實際進度。收盤低於價格區間下限時，公司通常會繼續買回；高於上限時暫停買回。</p></div>`;
+}
+const LIGHT_C = { "紅": "#d93025", "黃紅": "#f08c00", "綠": "#2b9348", "黃藍": "#4fa3d1", "藍": "#1f5fbf" };
+const dot = l => `<span class="lt"><span class="ldot" style="background:${LIGHT_C[l] || "#999"}"></span>${l}</span>`;
+function ndMacro() {
+  const m = need("macro", ["trend"]);
+  if (!m) return '<div class="empty">載入中…</div>';
+  if (m.error) return '<div class="empty">景氣指標尚未產生，之後排程會自動補上。</div>';
+  const by = {};
+  m.signal.forEach((r, i) => by[r.ym] = { ...by[r.ym], ...r, lead_d: i ? r.lead - m.signal[i - 1].lead : null });
+  m.pmi.forEach(r => by[r.ym] = { ...by[r.ym], ...r });
+  m.orders.forEach(r => by[r.ym] = { ...by[r.ym], ym: r.ym, usd: r.usd, yoy: r.yoy });
+  const months = Object.keys(by).sort().reverse().slice(0, 13);
+  const s = m.signal.at(-1), p = m.pmi.at(-1), o = m.orders.at(-1), s1 = m.signal.at(-2), p1 = m.pmi.at(-2);
+  const leadUp = m.signal.slice(-4).every((r, i, a) => !i || r.lead > a[i - 1].lead), leadDn = m.signal.slice(-4).every((r, i, a) => !i || r.lead < a[i - 1].lead);
+  const cards = `<div class="cards mac">
+    <div><h3>景氣對策信號（${s.ym}）</h3><p class="bd">${dot(s.light)} ${s.score} 分</p><p class="mute">上月 ${s1.light} ${s1.score} 分</p></div>
+    <div><h3>領先指標（不含趨勢）</h3><p class="bd ${cls(s.lead - s1.lead)}">${num(s.lead, 2)}</p><p class="mute">${leadUp ? "連續 3 個月上升" : leadDn ? "連續 3 個月下降" : `較上月 ${sg(s.lead - s1.lead, 2)}`}</p></div>
+    <div><h3>製造業 PMI（${p.ym}）</h3><p class="bd ${p.pmi >= 50 ? "up" : "down"}">${num(p.pmi, 1)}</p><p class="mute">${p.pmi >= 50 ? "擴張" : "緊縮"}・上月 ${num(p1.pmi, 1)}・NMI ${p.nmi == null ? "-" : num(p.nmi, 1)}</p></div>
+    <div><h3>外銷訂單（${o.ym}）</h3><p class="bd">${num(o.usd, 1)} 億美元</p><p class="mute">年增 <span class="${cls(o.yoy)}">${sg(o.yoy, 2)}%</span></p></div></div>`;
+  const body = months.map(k => { const r = by[k]; return `<tr><td class="name">${k}</td><td>${r.light ? dot(r.light) : "-"}</td><td>${r.score ?? "-"}</td>` +
+    `<td>${r.lead == null ? "-" : num(r.lead, 2)}</td><td class="${cls(r.lead_d)}">${r.lead_d == null ? "-" : sg(r.lead_d, 2)}</td><td>${r.coin == null ? "-" : num(r.coin, 2)}</td>` +
+    `<td class="${r.pmi == null ? "" : r.pmi >= 50 ? "up" : "down"}">${r.pmi == null ? "-" : num(r.pmi, 1)}</td><td>${r.nmi == null ? "-" : num(r.nmi, 1)}</td>` +
+    `<td>${r.usd == null ? "-" : num(r.usd, 1)}</td><td class="${cls(r.yoy)}">${r.yoy == null ? "-" : sg(r.yoy, 2) + "%"}</td></tr>`; }).join("");
+  return `<h2 class="sec">景氣指標（每月）</h2>${cards}<div class="sc"><table class="ft mac"><thead><tr><th>月份</th><th>燈號</th><th>分數</th><th>領先指標</th><th>月變化</th><th>同時指標</th><th>PMI</th><th>NMI</th><th>外銷訂單(億美元)</th><th>年增率</th></tr></thead><tbody>${body}</tbody></table>
+    <p class="fn">資料來源：國家發展委員會「景氣指標及燈號」「臺灣採購經理人指數」、經濟部統計處「外銷訂單」（政府資料開放平臺）。景氣對策信號 9～16 分藍燈、17～22 黃藍燈、23～31 綠燈、32～37 黃紅燈、38～45 紅燈；國發會約每月 27 日公布上個月。領先、同時指標用「不含趨勢指數」（100 為長期趨勢），領先指標連續上升通常代表未來景氣轉好。PMI、NMI 50 以上為擴張，中經院約每月 1 日公布。外銷訂單約每月 20 日公布。三項資料公布日不同，所以最新月份不一定一樣；國發會每月會回溯修正歷史數字。手機版可左右滑動表格。</p></div>`;
+}
+
 // ---- 借券賣出（data/sbl.json） ----
 const SBL_MODES = [["sell", "當日借券賣出", "sell", -1], ["d1", "餘額增加（當日）", "d1", -1], ["d5", "餘額增加（5 日）", "d5", -1], ["d5r", "餘額減少（5 日）", "d5", 1], ["ratio", "占成交量", "sell_ratio", -1]];
 const sblState = { mode: "sell", kind: "stock" };
@@ -1054,6 +1133,8 @@ function bindNew(box) {
   set("[data-nh]", () => { newsState.hot = !newsState.hot; newsState.n = NEWS_PAGE; });
   box.querySelectorAll("[data-nmore]").forEach(b => b.onclick = () => { const y = scrollY; newsState.n += NEWS_PAGE; render(); scrollTo(0, y); });
   set("[data-xk]", b => { exrState.kind = b.dataset.xk; });
+  set("[data-fhm]", b => { ndState.mode = b.dataset.fhm; delete tsort.fh; });
+  set("[data-bbv]", b => { ndState.bbv = b.dataset.bbv; });
   set("[data-bm]", b => { sblState.mode = b.dataset.bm; delete tsort.sbl; });
   set("[data-mm]", b => { mgnState.mode = b.dataset.mm; delete tsort.mgn; });
   set("[data-mk]", b => { mgnState.kind = b.dataset.mk; });
@@ -1293,7 +1374,7 @@ function renderSS(box) {
   bindSSChart(res);
 }
 
-const NEW_TABS = { pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: renderTrend };
+const NEW_TABS = { fh: ndForeign, bb: ndBuyback, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1390,9 +1471,9 @@ const GROUPS = [
   ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["pre", "盤前速覽"], ["sig", "綜合訊號"]]],
   ["mkt", "大盤", ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), [["mkt", "市場強弱"], ["trend", "趨勢"]]],
   ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"]]],
-  ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
+  ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
   ["pick", "選股", ICON('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), [["val", "營收估值"], ["lt", "長期體質"], ["scr", "籌碼篩選"], ["ss", "個股查詢"]]],
-  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"]]],
+  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"], ["bb", "庫藏股"]]],
   ["dt", "當沖", ICON('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), [["dt", "當沖觀察"]]],
 ];
 const groupOf = t => GROUPS.find(g => g[3].some(([k]) => k === t)) || GROUPS[0];
