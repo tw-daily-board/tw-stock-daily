@@ -84,6 +84,7 @@ def day(d, prods):
         if r.get("交易時段", "").strip() == "盤後":
             q["night"] += v
         else:
+            q["day"] = True
             q["oi"] = int(fnum(r.get("未沖銷契約數")) or 0)
             q["settle"] = fnum(r.get("結算價")) or None
             q["close"] = fnum(r.get("收盤價")) or None
@@ -96,9 +97,13 @@ def day(d, prods):
 
 
 def aggregate(data, prods):
-    """各標的合計：未平倉、成交量、其中夜盤成交量（換算張）"""
+    """各標的合計：未平倉、成交量、其中夜盤成交量（換算張）。
+    當天沒有任何日盤資料列的商品不算（例如國外成分 ETF 期貨一般時段收得較晚，15:15 時還沒公布），
+    以免把未平倉當成 0，造成假的大幅減少（隔天又變成假的大幅增加）。"""
     agg = {}
     for k, months in data.items():
+        if not any(q.get("day") for q in months.values()):
+            continue
         code, _, sh = prods[k[:-1]]
         a = agg.setdefault(code, [0.0, 0.0, 0.0])
         a[0] += sum(q["oi"] for q in months.values()) * sh / 1000
@@ -264,7 +269,7 @@ def update(get_text, quotes, today, prev_dates, warn):
         months = data[k]
         f = months[near]
         fp = px(f)
-        if not q or not q.get("close") or not fp:
+        if not q or not q.get("close") or not fp or code not in agg:
             continue
         spot = q["close"]
         basis = fp - spot
@@ -322,3 +327,31 @@ def update(get_text, quotes, today, prev_dates, warn):
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"股票期貨期現價差標示：{sum(1 for r in rows if r.get('arb'))} 檔（連續 2 天以上 {sum(1 for r in rows if r.get('arb_days', 0) >= 2)} 檔）")
     print(f"股票期貨：{len(rows)} 檔標的，近月 {near_all[0]}（{exp} 到期），前一日 {hist[0][0] if hist else '無'}")
+
+
+def brief(get_text, d, warn, top=5):
+    """15:15 台指期推播用的股票期貨重點：只用期交所資料（現貨收盤價 17:00 才抓）。
+    未平倉增減與成交量都換算成張、所有月份合計；比較對象是 data/quotes 快取裡的前一個交易日（沒有快取會回頭補抓）。"""
+    prods = products(get_text, d)
+    data = day(d, prods)
+    agg = aggregate(data, prods)
+    days = sorted((f.stem for f in (ROOT / "data" / "quotes").glob("*.json") if f.stem < f"{d:%Y%m%d}"), reverse=True)
+    prev = [date(int(x[:4]), int(x[4:6]), int(x[6:])) for x in days[:1]]
+    hist = history(prev, prods, warn)
+    if not hist:
+        raise RuntimeError(f"找不到前一個交易日 {prev[0] if prev else '-'} 的股票期貨未平倉")
+    a1 = hist[0][1]
+    names = {v[0]: v[1] for v in prods.values()}
+    rows = []
+    for code, (k, near, _, _, _) in rep(data, prods, d).items():
+        if code in a1 and code in agg:
+            oi, vol = agg[code][0], agg[code][1]
+            rows.append({"code": code, "name": names[code], "oi": round(oi), "d1": round(oi - a1[code][0]),
+                         "vol": round(vol), "fpct": data[k][near]["chg_pct"]})
+    if len(rows) < 150:
+        raise RuntimeError(f"股票期貨重點只對到 {len(rows)} 檔標的，資料可能不完整")
+    up = sorted((r for r in rows if r["d1"] > 0), key=lambda r: -r["d1"])[:top]
+    down = sorted((r for r in rows if r["d1"] < 0), key=lambda r: r["d1"])[:top]
+    return {"date": d.isoformat(), "prev": hist[0][0].isoformat(), "up": up, "down": down,
+            "vol": sorted(rows, key=lambda r: -r["vol"])[:3]}
+

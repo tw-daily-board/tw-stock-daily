@@ -164,6 +164,14 @@ def msg_fut(today):
         else:
             txt = "沒有足夠的偏賣方部位，無法推測"
         L += ["", f"<b>【建倉推測】</b>⚠️推測，非官方　{esc(x['label'])} 賣方區間：{txt}"]
+    sf = f.get("sfut")
+    if sf and sf.get("date") == f["date"]:
+        L += ["", f"<b>【股票期貨】</b>未平倉增減（換算張，所有月份合計，較 {mdw(sf['prev'])}）"]
+        for r in sf["up"]:
+            L.append(f"{mark(r['fpct'])} {esc(r['name'])}　{sg(r['d1'])}（期貨 {sg(r['fpct'], 2) + '%' if r['fpct'] is not None else '-'}）")
+        if sf["down"]:
+            L.append("減少：" + "、".join(f"{esc(r['name'])} {sg(r['d1'])}" for r in sf["down"]))
+        L.append("成交量前 3：" + "、".join(f"{esc(r['name'])} {num(r['vol'])} 張" for r in sf["vol"]))
     L += ["", f'<a href="{SITE}#fut">看完整台指期</a>　<a href="{SITE}#ob">看選擇權建倉</a>']
     return "\n".join(L)
 

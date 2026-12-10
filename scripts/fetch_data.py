@@ -591,6 +591,12 @@ def attach_fut(out, old):
             time.sleep(REQUEST_GAP)
             out["fut"] = fetch_fut.build(get_json, today, REQUEST_GAP)
             out["fut"]["updated_at"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+            # 股票期貨重點（15:30 推播用，只用期交所資料）：失敗不影響台指期
+            import fetch_sfut
+            try:
+                out["fut"]["sfut"] = fetch_sfut.brief(get_text, today, warn)
+            except Exception as e:  # noqa: BLE001
+                warn("股票期貨重點未更新", e)
             return
         except fetch_fut.NotPublished as e:
             if time.time() + 300 < deadline:
