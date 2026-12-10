@@ -80,6 +80,26 @@ def msg_pre(today):
               f"外資選擇權　Call {net_lots(o['外資']['call_net'])}、Put {net_lots(o['外資']['put_net'])}"]
     else:
         L += ["", "<b>【夜盤三大法人】</b>尚未公布"]
+    sn = [r for r in (p.get("stock_night") or []) if not r.get("no_trade")][:4]
+    if sn:
+        L += ["", "<b>【股票期貨夜盤】</b>"]
+        for r in sn:
+            dd = 2 if r["close"] % 1 else 0
+            prem = f"｜相對昨收 {sg(r['prem'], 2)}%" + ("（已扣息）" if r.get("ex_cash") else "") if r.get("prem") is not None else ""
+            L.append(f"{mark(r['change'])} {esc(r['name'])} {num(r['close'], dd)}　{sg(r['change'], dd)}（{sg(r['pct'], 2)}%）{prem}")
+    aw = p.get("arb")
+    if aw and aw.get("rows") is not None:
+        L += ["", f"<b>【期現價差留意】</b>依 {mdw(aw['date'])} 收盤估算，已扣手續費、稅、資金成本"]
+        multi = [r for r in aw["rows"] if r["arb_days"] >= 2]
+        one = [r for r in aw["rows"] if r["arb_days"] < 2]
+        for r in multi[:6]:
+            side = "正價差（買現貨、賣期貨）" if r["arb"] > 0 else "逆價差（融券賣現貨、買期貨）"
+            L.append(f"📌 {esc(r['name'])} {side} {sg(r['gap'], 2)}%，扣成本後 {sg(r['edge'], 2)}%，連 {r['arb_days']} 天"
+                     + (f"｜{esc(r['ca'])}" if r.get("ca") else ""))
+        if one:
+            L.append("僅 1 天（多半是 13:30／13:45 收盤時間差，開盤再確認）：" + "、".join(esc(r["name"]) for r in one[:8]) + (" 等" if len(one) > 8 else ""))
+        if not aw["rows"]:
+            L.append("沒有符合條件的標的")
     w = p.get("world")
     if w:
         pick = {x["sym"]: x for x in w["markets"]}

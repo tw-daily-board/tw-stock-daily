@@ -748,7 +748,34 @@ function renderPre() {
     `<div class="w2"><div>` + ftable(`期貨夜盤（近月，${md(nd)} 交易日）`, ["合約", "收盤", "漲跌", "漲跌幅", "最高", "最低", "成交量"], night,
       nightNote + `<p class="fn">夜盤為前一個交易日 15:00～隔天 05:00；期交所把它記在下一個交易日（遇到休市會跳過，例如週五晚上的夜盤記在週一）。漲跌相對前一個交易日的結算價（不是日盤收盤價）。手機版不顯示最高、最低。</p>`, "ngt") + `</div><div>` +
     ftable("匯率（期交所每日外幣參考匯率）", ["", ...fxd.map(md), "較前日"], fx,
-      `<p class="fn">每日外幣參考匯率為前一個交易日的資料；美元／新台幣數字變大＝新台幣貶值。手機版只顯示最近 3 天。</p>`, "fxt") + `</div></div>` + nightInstHtml(p.night_inst, nd) + worldHtml(p.world) + news;
+      `<p class="fn">每日外幣參考匯率為前一個交易日的資料；美元／新台幣數字變大＝新台幣貶值。手機版只顯示最近 3 天。</p>`, "fxt") + `</div></div>` + nightInstHtml(p.night_inst, nd) + stockNightHtml(p.stock_night, nd) + arbWatchHtml(p.arb) + worldHtml(p.world) + news;
+}
+
+// 盤前：期現價差留意（前一交易日 17:00 股票期貨流程的判斷）
+function arbWatchHtml(a) {
+  if (!a) return "";
+  if (!a.rows) return `<h2 class="sec">期現價差留意</h2><div class="sc opt"><p class="mute">股票期貨資料是 ${a.date || "-"}，不是夜盤前一個交易日 ${a.want || "-"}，這次不列出。</p></div>`;
+  const rows = a.rows.map(r => `<tr class="${r.arb_days >= 2 ? "td0" : ""}"><td class="name">${stockLink(r.code, esc(r.name))}</td><td class="lft ${r.arb > 0 ? "up" : "down"}">${arbSide(r)}</td>` +
+    `<td>${r.arb_days} 天</td><td class="${cls(r.gap)}">${sg(r.gap, 2)}%</td><td>${num(r.cost, 2)}%</td><td><b>+${num(r.edge, 2)}%</b></td>` +
+    `<td class="${cls(r.pct)}">${sg(r.pct, 2)}%</td><td class="${cls(r.fpct)}">${r.fpct == null ? "-" : sg(r.fpct, 2) + "%"}</td>` +
+    `<td class="${cls(r.night_prem)}">${r.night_prem == null ? "-" : sg(r.night_prem, 2) + "%"}</td><td class="lft">${r.ca ? esc(r.ca) : "-"}</td></tr>`);
+  return ftable(`期現價差留意（依 ${md(a.date)} 收盤估算）`, ["標的", "方向", "連續", "可成交價差", "估計成本", "扣成本後", "現貨漲跌", "期貨漲跌", "夜盤相對昨收", "事件"],
+    rows.length ? rows : ['<tr><td colspan="10" class="mute">沒有符合條件的標的</td></tr>'],
+    `<p class="fn">底色＝連續 2 天以上同方向。${arbRule(a.rule)}${ARB_WARN}<button class="lk" data-go="sf">看股票期貨 ›</button></p>`, "scr");
+}
+
+// 盤前：股票期貨夜盤（目前只有少數標的有夜盤）
+function stockNightHtml(sn, nd) {
+  if (!sn || !sn.length) return "";
+  const d = v => v % 1 ? 2 : 0;
+  const rows = sn.map(r => r.no_trade
+    ? `<tr><td class="name">${stockLink(r.code, esc(r.name))}</td><td class="mute">無成交</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0</td></tr>`
+    : `<tr><td class="name">${stockLink(r.code, esc(r.name))}<span class="mute2"> ${r.fut} ${r.month.slice(4)}月</span></td><td>${num(r.close, d(r.close))}</td>` +
+      `<td class="${cls(r.change)}">${sg(r.change, d(r.close))}</td><td class="${cls(r.pct)}">${r.pct == null ? "-" : sg(r.pct, 2) + "%"}</td>` +
+      `<td>${num(r.high, d(r.close))}</td><td>${num(r.low, d(r.close))}</td>` +
+      `<td class="${cls(r.prem)}">${r.prem == null ? "-" : sg(r.prem, 2) + "%"}${r.ex_cash ? '<span class="mute2"> 已扣息</span>' : ""}</td><td>${num(r.lots)}</td></tr>`);
+  return ftable(`股票期貨夜盤（${md(nd)} 交易日）`, ["標的", "收盤", "漲跌", "漲跌幅", "最高", "最低", "相對昨收", "成交(張)"], rows,
+    `<p class="fn">期交所目前只有少數股票期貨開放夜盤。同一標的有多個契約（一般型、小型）或多個月份時，價格取夜盤成交量最多的那一個；成交量為所有契約、月份合計後換算成張（1,000 股）。漲跌相對前一個交易日的結算價。「相對昨收」＝夜盤收盤相對前一日現貨收盤價，可當今天開盤的參考；今天除息的標的先把昨收扣掉現金股利（標示「已扣息」），因為期交所的參考價也已扣除。手機版不顯示最高、最低。</p>`, "ngt");
 }
 
 // ---- 夜盤三大法人（期交所盤後交易時段；只有交易口數，沒有未平倉） ----
@@ -957,6 +984,63 @@ function ndCb() {
     <nav class="optnav">${CB_MODES.map(([k, tt]) => btn("data-cbm", k, tt, s.mode === k)).join("")}</nav>
     <p class="mute">${note}共 ${t.n} 檔。</p></div>
     <div class="sc">${t.html}<p class="fn">資料來源：櫃買中心「轉(交)換債發行資料」（每日）。餘額變化為今天餘額減 ${c.since} 的餘額（億元，負數＝被轉換成股票、公司買回或投資人賣回），快取從 ${c.since} 開始累積。已轉換／買回＝1－目前餘額÷發行總額。*轉換價只有「發行時」的價格，之後除權息、增資會依公式調降，所以價內外與可換股占股本都是估算（實際轉換價通常更低，價內程度會被低估）。可換股占股本＝目前餘額÷轉換價÷已發行股數，代表剩下的可轉債全部轉換時會增加多少股數。</p></div>`;
+}
+
+// ---- 股票期貨（期權 → 股票期貨，data/sfut.json） ----
+const SF_MODES = [["arb", "期現套利觀察"], ["pos", "正價差"], ["neg", "逆價差"], ["div", "除息標的"], ["oiu", "未平倉增加"], ["oid", "未平倉減少"], ["vol", "成交量／期現比"], ["cal", "近遠月價差"]];
+const SF_LIQ = [[0, "全部"], [100, "期貨成交 ≥100 張"], [1000, "≥1,000 張"]];
+const sfState = { mode: "arb", liq: 100, per: "d1" };
+const arbSide = r => r.arb > 0 ? "正價差：買現貨、賣期貨" : "逆價差：融券賣現貨、買期貨";
+// 套利判斷說明（盤前速覽與股票期貨分頁共用）
+const arbRule = a => a ? `判斷方式：期貨用收盤時的最後最佳買價（正價差，賣期貨）或賣價（逆價差，買期貨），對現貨收盤價算「可成交價差」，再扣掉估計成本：現股手續費 ${a.stock_fee}%×2（未打折）、證交稅 ${a.tax_stock}%（ETF ${a.tax_etf}%）、期交稅 ${a.fut_tax}%×2；正價差另加買現股的資金成本（年利率 ${a.funding}%×到期天數），逆價差另加融券手續費 ${a.short_fee}%（借券費、融券是否暫停都沒算）。只看近月成交 ${a.min_fut} 張以上、現貨成交 ${a.min_spot} 張以上、期貨買賣價差不超過股價 ${a.max_spread}%、現貨漲跌幅未達 ${a.limit}% 的標的。` : "";
+const ARB_WARN = "注意：現貨 13:30 收盤、期貨 13:45 收盤，最後 15 分鐘大盤變動會讓價差看起來很大（期貨漲跌幅和現貨差很多時多半是這個原因），只出現 1 天的通常隔天就消失；連續多天的才比較可能是真的價差，但也常和除權、減資、現增、停止融券等事件有關。這是收盤後的粗估，開盤後價格會變，請自行確認實際報價與成本，不構成投資建議。";
+function ndSfut() {
+  const f = need("sfut", ["sf"]);
+  if (!f) return '<div class="empty">載入中…</div>';
+  if (f.error) return '<div class="empty">股票期貨資料尚未產生，之後排程會自動補上。</div>';
+  const s = sfState, per = s.per, perN = per === "d1" ? "1 日" : "5 日";
+  let rows = f.rows.filter(r => s.mode === "div" ? r.cash : s.mode === "arb" ? r.arb : r.vol >= s.liq);
+  if (s.mode === "pos") rows = rows.filter(r => r.basis > 0);
+  if (s.mode === "neg") rows = rows.filter(r => r.basis < 0);
+  if (s.mode === "cal") rows = rows.filter(r => r.cal != null);
+  if (s.mode === "oiu") rows = rows.filter(r => r[per] > 0);
+  if (s.mode === "oid") rows = rows.filter(r => r[per] < 0);
+  rows = rows.map(r => ({ ...r, _k: r.arb ? r.arb_days * 100 + r.edge : null, _cls: r.arb_days >= 2 ? "td0" : "", oip: r[per] != null && r.oi - r[per] ? r[per] / (r.oi - r[per]) * 100 : null }));
+  const base = [["rank", "#", tdRank], ["code", "代號", tdCode], ["name", "名稱", tdName], ["close", "現貨收盤", tdNum("close", 2)], ["pct", "漲跌幅", tdPct("pct")]];
+  const fut = ["fpx", "期貨近月", r => td(`${num(r.fpx, 2)}<span class="mute2"> ${r.fut}</span>`)];
+  const basis = [["basis", "價差", tdSg("basis", 2)], ["bpct", "價差%", tdPct("bpct")]];
+  const oiC = ["oi", "未平倉(張)", tdNum("oi")], volC = ["vol", "期貨成交(張)", tdNum("vol")];
+  const cols = {
+    arb: [["arb", "方向", r => `<td class="lft ${r.arb > 0 ? "up" : "down"}">${arbSide(r)}</td>`], ["arb_days", "連續", r => td(r.arb_days + " 天")],
+      ["fpct", "期貨漲跌", tdPct("fpct")], ["bid", "期貨買／賣", r => td(`${num(r.bid, 2)}／${num(r.ask, 2)}<span class="mute2"> ${r.fut}</span>`)],
+      ["gap", "可成交價差", tdPct("gap")], ["cost", "估計成本", r => td(num(r.cost, 2) + "%")], ["_k", "扣成本後", r => td(`<b>+${num(r.edge, 2)}%</b>`)],
+      ["ca", "事件", r => `<td class="lft">${r.ca ? esc(r.ca) : "-"}</td>`]],
+    pos: [fut, ["fpct", "期貨漲跌", tdPct("fpct")], ...basis, ["nvol", "近月量(口)", tdNum("nvol")], oiC, volC],
+    div: [["ex_d", "除息日", r => td(md(r.ex_d))], ["cash", "現金股利", r => td(num(r.cash, r.cash < 1 ? 3 : 2))],
+      ["cadj", "契約調整", r => td(r.cadj ? "已公告" : '未見公告')], fut, ...basis,
+      ["apct", "扣息後價差%", r => r.apct == null ? td("-") : `<td class="${cls(r.apct)}">${sg(r.apct, 2)}%</td>`], volC],
+    oiu: [fut, ["fpct", "期貨漲跌", tdPct("fpct")], oiC, [per, `${perN}增減`, tdSg(per, 0)], ["oip", "增減%", r => r.oip == null ? td("-") : `<td class="${cls(r.oip)}">${sg(r.oip, 1)}%</td>`],
+      [per === "d1" ? "d5" : "d1", per === "d1" ? "5 日增減" : "1 日增減", tdSg(per === "d1" ? "d5" : "d1", 0)], volC, ["bpct", "價差%", tdPct("bpct")]],
+    vol: [volC, ["nt", "其中夜盤", tdNum("nt")], ["volume", "現貨成交(張)", tdNum("volume")], ["vs", "期現比", r => td(r.vs == null ? "-" : num(r.vs, 1) + "%")], oiC, fut, ["bpct", "價差%", tdPct("bpct")]],
+    cal: [fut, ["npx", "次月", r => td(`${num(r.npx, 2)}<span class="mute2"> ${r.next.slice(4)}月</span>`)], ["cal", "遠近價差", tdSg("cal", 2)], ["cpct", "占股價", tdPct("cpct")],
+      ["nvol", "近月量(口)", tdNum("nvol")], ["nvol2", "次月量(口)", tdNum("nvol2")], ["noi2", "次月未平倉(口)", tdNum("noi2")]],
+  };
+  cols.neg = cols.pos; cols.oid = cols.oiu;
+  const def = { arb: { k: "_k", dir: -1 }, pos: { k: "bpct", dir: -1 }, neg: { k: "bpct", dir: 1 }, div: { k: "ex_d", dir: 1 }, oiu: { k: per, dir: -1 }, oid: { k: per, dir: 1 }, vol: { k: "vol", dir: -1 }, cal: { k: "cpct", dir: -1 } }[s.mode];
+  const t = stable("sf", rows, [...base, ...cols[s.mode]], tsort.sf ? null : def);
+  const note = {
+    arb: `用 ${f.date} 收盤估算，扣除交易成本後期貨與現貨仍有價差的標的；底色＝連續 2 天以上同方向。`,
+    pos: "期貨近月價格高於現貨收盤（正價差），依價差占股價排序。", neg: "期貨近月價格低於現貨收盤（逆價差），依價差占股價排序。",
+    div: `除息日在今天之後、近月到期（${md(f.exp)}）之前的標的。期交所遇現金股利會調整股票期貨契約（除息日起多單每口加、空單每口減「股利×每口股數」的權益數），所以「已公告」的標的期貨價格不需要預先扣股利；只有沒有調整公告的才另算扣息後價差。`,
+    oiu: `所有月份未平倉合計（一般型、小型都換算成張）比 ${per === "d1" ? f.prev : f.prev5} 增加。`, oid: `所有月份未平倉合計比 ${per === "d1" ? f.prev : f.prev5} 減少。`,
+    vol: `所有月份、日盤＋夜盤成交量合計（換算成張；期交所把前一晚 15:00～隔天 05:00 的夜盤記在隔天，所以含 ${f.prev ? md(f.prev) + " " : "前一個交易日"}晚上的夜盤），期現比＝期貨成交張數÷現貨成交張數。目前只有少數股票期貨有夜盤。`, cal: "次月結算價減近月結算價；正數代表遠月較貴（一般情況），負數代表遠月較便宜。",
+  }[s.mode];
+  const oiNav = s.mode === "oiu" || s.mode === "oid" ? `<nav class="optnav">${[["d1", "1 日"], ["d5", "5 日"]].map(([k, tt]) => btn("data-sfp", k, tt, per === k, k === "d5" && !f.prev5)).join("")}</nav>` : "";
+  const liqNav = s.mode === "div" || s.mode === "arb" ? "" : `<nav class="optnav">${SF_LIQ.map(([k, tt]) => btn("data-sfl", k, tt, s.liq === k)).join("")}</nav>`;
+  return `<h2 class="sec">股票期貨（${f.date}）</h2><div class="sc opt">
+    <nav class="optnav">${SF_MODES.map(([k, tt]) => btn("data-sfm", k, tt, s.mode === k)).join("")}</nav>${oiNav}${liqNav}
+    <p class="mute">${note}共 ${t.n} 檔${t.n > 100 ? "，列前 100 檔" : ""}。近月 ${f.near.slice(0, 4)}/${f.near.slice(4)}（${md(f.exp)} 到期）。</p></div>
+    <div class="sc">${t.html}${s.mode === "arb" ? `<p class="fn">${arbRule(f.arb_rule)}${ARB_WARN}</p>` : ""}<p class="fn">資料來源：期交所「每日期貨行情」「股票期貨、選擇權商品標的」「契約調整一覽」；現貨收盤價與成交量來自證交所、櫃買中心。期貨價格用近月「結算價」（沒有就用收盤價），價差＝期貨－現貨收盤價。注意：股票期貨 13:45 收盤、現貨 13:30 收盤，差 15 分鐘的行情變化也會算進價差；成交量少的契約結算價可能是期交所推算的理論價，價差參考性低，可用上方門檻篩掉。同一檔股票有一般型（2,000 股）、小型（100 股）等多個契約時，價格取近月成交量最多的那個，成交量與未平倉合計後換算成張。期交所沒有公布個股期貨的三大法人買賣，無法區分是誰在建倉。</p></div>`;
 }
 
 // 資金面（央行 M1B／M2 年增率、外匯存底），接在景氣指標下方
@@ -1196,6 +1280,9 @@ function bindNew(box) {
   set("[data-fhm]", b => { ndState.mode = b.dataset.fhm; delete tsort.fh; });
   set("[data-bbv]", b => { ndState.bbv = b.dataset.bbv; });
   set("[data-cbm]", b => { cbState.mode = b.dataset.cbm; delete tsort.cb; });
+  set("[data-sfm]", b => { sfState.mode = b.dataset.sfm; delete tsort.sf; });
+  set("[data-sfl]", b => { sfState.liq = +b.dataset.sfl; });
+  set("[data-sfp]", b => { sfState.per = b.dataset.sfp; delete tsort.sf; });
   set("[data-bm]", b => { sblState.mode = b.dataset.bm; delete tsort.sbl; });
   set("[data-mm]", b => { mgnState.mode = b.dataset.mm; delete tsort.mgn; });
   set("[data-mk]", b => { mgnState.kind = b.dataset.mk; });
@@ -1435,7 +1522,7 @@ function renderSS(box) {
   bindSSChart(res);
 }
 
-const NEW_TABS = { fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
+const NEW_TABS = { sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1531,7 +1618,7 @@ const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" s
 const GROUPS = [
   ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["pre", "盤前速覽"], ["sig", "綜合訊號"]]],
   ["mkt", "大盤", ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), [["mkt", "市場強弱"], ["trend", "趨勢"]]],
-  ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"]]],
+  ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"], ["sf", "股票期貨"]]],
   ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
   ["pick", "選股", ICON('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), [["val", "營收估值"], ["lt", "長期體質"], ["scr", "籌碼篩選"], ["ss", "個股查詢"]]],
   ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"], ["bb", "庫藏股"], ["cb", "可轉債"]]],

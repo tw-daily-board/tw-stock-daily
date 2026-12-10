@@ -453,6 +453,14 @@ def build():
     except Exception as e:  # noqa: BLE001
         warn("可轉債資料未更新", e)
 
+    # 股票期貨（期交所每日行情：期現貨價差、未平倉增減、期現量比、近遠月價差）：寫到 data/sfut.json
+    import fetch_sfut
+    try:
+        fetch_sfut.update(get_text, quotes, trade_date,
+                          [date.fromisoformat(r["date"]) for r in reversed(turnover) if r["date"] < trade_date.isoformat()], warn)
+    except Exception as e:  # noqa: BLE001
+        warn("股票期貨資料未更新", e)
+
     # 景氣指標（國發會燈號、PMI、外銷訂單；央行 M1B／M2、外匯存底，每月）：寫到 data/macro.json
     import fetch_macro
     try:
