@@ -7,6 +7,7 @@
                自營商、投信、外資交易口數與金額（夜盤只有交易量，沒有未平倉）；同樣記在隔天的交易日
   - 股期夜盤   期交所 futDataDown（commodity_id=all，交易時段＝盤後）；目前只有少數股票期貨有夜盤，
                溢價＝夜盤收盤相對前一日現貨收盤價（當天除息者先扣現金股利）
+  - 期現價差   data/sfut.json（前一交易日 17:00 股票期貨流程用期貨最後最佳買賣價對現貨收盤價、扣除成本後仍有價差的標的）
   - 匯率       期交所 dailyFXRateDown（每日外幣參考匯率，最近一個交易日）
   - 今日事件   data/events.json（除權息）、data/daytrade.json（處置、暫停先賣後買）、data/latest.json（選擇權結算日）
   - 國際市場   fetch_world（Yahoo Finance／Nasdaq.com，非官方介面）：美歐亞指數、美股期貨、債息匯率原物料、台積電 ADR 與相關美股
@@ -181,6 +182,28 @@ def session_start(nd):
     return f"{days[-1][:4]}-{days[-1][4:6]}-{days[-1][6:]}" if days else None
 
 
+ARB_KEYS = ("code", "name", "arb", "arb_days", "gap", "cost", "edge", "close", "pct", "fpct", "bid", "ask", "fut", "ca")
+
+
+def arb_watch(nd, sn):
+    """期現價差留意：17:00 股票期貨流程算好的 data/sfut.json（夜盤開盤前那個交易日的收盤）裡標示的標的。
+    資料日期對不上（前一天 17:00 沒跑成）就不列，不拿更舊的資料充數。"""
+    sf = read("sfut.json")
+    want = session_start(nd)
+    if not sf or not want or sf.get("date") != want:
+        return {"date": sf.get("date") if sf else None, "want": want, "rows": None}
+    night = {r["code"]: r for r in (sn or []) if not r.get("no_trade")}
+    rows = []
+    for r in sf["rows"]:
+        if r.get("arb"):
+            x = {k: r.get(k) for k in ARB_KEYS}
+            if r["code"] in night:
+                x["night_prem"] = night[r["code"]].get("prem")
+            rows.append(x)
+    rows.sort(key=lambda r: (-r["arb_days"], -r["edge"]))
+    return {"date": sf["date"], "want": want, "rows": rows, "rule": sf.get("arb_rule")}
+
+
 def build(d, now, warn, fallback=False, may_wait=lambda: False):
     """夜盤記在「下一個交易日」：今天早上查今天的日期＝昨晚的夜盤。
     fallback＝True（手動執行）：今天沒有時先往後找（休市日時最新一晚的夜盤記在下一個交易日），再往前找"""
@@ -219,13 +242,20 @@ def build(d, now, warn, fallback=False, may_wait=lambda: False):
     except Exception as e:  # noqa: BLE001
         warn("股票期貨夜盤未更新", e)
         sn = None
+    try:
+        aw = arb_watch(nd, sn)
+        if aw["rows"] is None:
+            warn("期現價差留意未列出", f"股票期貨資料是 {aw['date']}，不是夜盤前一個交易日 {aw['want']}")
+    except Exception as e:  # noqa: BLE001
+        warn("期現價差留意未列出", e)
+        aw = None
     fxs = fx(d)
     try:
         world = fetch_world.build(warn, tw_close("2330"), fxs[0]["values"][-1])
     except Exception as e:  # noqa: BLE001
         warn("國際市場未更新", e)
         world = None
-    return {"date": d.isoformat(), "night_date": nd.isoformat(), "night_from": session_start(nd), "updated_at": now, "night": nt, "night_inst": ni, "stock_night": sn, "fx": fxs,
+    return {"date": d.isoformat(), "night_date": nd.isoformat(), "night_from": session_start(nd), "updated_at": now, "night": nt, "night_inst": ni, "stock_night": sn, "arb": aw, "fx": fxs,
             "events": events(d), "world": world}
 
 
