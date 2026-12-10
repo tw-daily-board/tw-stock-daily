@@ -331,7 +331,7 @@
    }
   ]
  },
- "updated_at": "2026-12-09T21:02:57+08:00",
+ "updated_at": "2026-12-10T13:06:02+08:00",
  "inst_dates": [
   "2026-12-09",
   "2026-12-08",
@@ -372,7 +372,7 @@
    "inst_10d": -42833,
    "rank": 1,
    "mktcap": 549766,
-   "weight": 43.44
+   "weight": 43.43
   },
   {
    "code": "2454",
@@ -851,34 +851,6 @@
    "weight": 0.71
   },
   {
-   "code": "2885",
-   "name": "元大金",
-   "market": "上市",
-   "close": 61.3,
-   "change": -0.5,
-   "pct": -0.81,
-   "volume": 15434,
-   "value": 947957586.0,
-   "high": 62.0,
-   "low": 60.5,
-   "inst_days": 10,
-   "fi_today": -937,
-   "fi_prev": -997,
-   "fi_10d": -19165,
-   "it_today": 62,
-   "it_prev": 623,
-   "it_10d": 4714,
-   "dl_today": 304,
-   "dl_prev": 549,
-   "dl_10d": 4237,
-   "inst_today": -571,
-   "inst_prev": 175,
-   "inst_10d": -10214,
-   "rank": 19,
-   "mktcap": 8499,
-   "weight": 0.67
-  },
-  {
    "code": "6669",
    "name": "緯穎",
    "market": "上市",
@@ -902,9 +874,37 @@
    "inst_today": 279,
    "inst_prev": 166,
    "inst_10d": 1781,
+   "rank": 19,
+   "mktcap": 8673,
+   "weight": 0.69
+  },
+  {
+   "code": "2885",
+   "name": "元大金",
+   "market": "上市",
+   "close": 61.3,
+   "change": -0.5,
+   "pct": -0.81,
+   "volume": 15434,
+   "value": 947957586.0,
+   "high": 62.0,
+   "low": 60.5,
+   "inst_days": 10,
+   "fi_today": -937,
+   "fi_prev": -997,
+   "fi_10d": -19165,
+   "it_today": 62,
+   "it_prev": 623,
+   "it_10d": 4714,
+   "dl_today": 304,
+   "dl_prev": 549,
+   "dl_10d": 4237,
+   "inst_today": -571,
+   "inst_prev": 175,
+   "inst_10d": -10214,
    "rank": 20,
-   "mktcap": 8319,
-   "weight": 0.66
+   "mktcap": 8499,
+   "weight": 0.67
   }
  ],
  "stocks": [
@@ -4994,7 +4994,7 @@
   "fut_date": "2026-12-09",
   "chips_date": "2026-12-09",
   "trend_date": "2026-12-09",
-  "generated_at": "2026-12-09T21:04:31+08:00",
+  "generated_at": "2026-12-10T13:07:59+08:00",
   "items": [
    {
     "group": "現貨法人",
