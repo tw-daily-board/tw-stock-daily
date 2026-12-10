@@ -67,9 +67,12 @@ def day(d, prods):
         k, m = r.get("契約", "").strip(), r.get("到期月份(週別)", "").strip()
         if not k.endswith("F") or k[:-1] not in prods or not (m.isdigit() and len(m) == 6):
             continue
-        q = out.setdefault(k, {}).setdefault(m, {"vol": 0, "oi": 0, "settle": None, "close": None, "chg_pct": None})
-        q["vol"] += int(fnum(r.get("成交量")) or 0)          # 一般＋盤後
-        if r.get("交易時段", "").strip() == "一般":
+        q = out.setdefault(k, {}).setdefault(m, {"vol": 0, "night": 0, "oi": 0, "settle": None, "close": None, "chg_pct": None})
+        v = int(fnum(r.get("成交量")) or 0)
+        q["vol"] += v                                          # 一般＋盤後（前一晚夜盤記在今天）
+        if r.get("交易時段", "").strip() == "盤後":
+            q["night"] += v
+        else:
             q["oi"] = int(fnum(r.get("未沖銷契約數")) or 0)
             q["settle"] = fnum(r.get("結算價")) or None
             q["close"] = fnum(r.get("收盤價")) or None
@@ -80,14 +83,15 @@ def day(d, prods):
 
 
 def aggregate(data, prods):
-    """各標的合計：未平倉、成交量（換算張）"""
+    """各標的合計：未平倉、成交量、其中夜盤成交量（換算張）"""
     agg = {}
     for k, months in data.items():
         code, _, sh = prods[k[:-1]]
-        a = agg.setdefault(code, [0.0, 0.0])
+        a = agg.setdefault(code, [0.0, 0.0, 0.0])
         a[0] += sum(q["oi"] for q in months.values()) * sh / 1000
         a[1] += sum(q["vol"] for q in months.values()) * sh / 1000
-    return {c: [round(a[0], 1), round(a[1], 1)] for c, a in agg.items()}
+        a[2] += sum(q["night"] for q in months.values()) * sh / 1000
+    return {c: [round(x, 1) for x in a] for c, a in agg.items()}
 
 
 def cached(d):
@@ -212,7 +216,7 @@ def update(get_text, quotes, today, prev_dates, warn):
             if code in adj:
                 ca, ad = adj[code]
                 cash, dd = cash or ca, dd or ad
-        oi, vol = agg[code]
+        oi, vol, nt = agg[code]
         n = months.get(nxt) if nxt else None
         np_ = px(n) if n else None
         r = {
@@ -221,7 +225,7 @@ def update(get_text, quotes, today, prev_dates, warn):
             "fpx": fp, "fpct": f["chg_pct"], "nvol": nvol, "noi": f["oi"],
             "basis": round(basis, 2), "bpct": round(basis / spot * 100, 2),
             "cash": round(cash, 4) if cash else None, "ex_d": dd, "cadj": code in adj if cash else None,
-            "oi": oi, "vol": vol,
+            "oi": oi, "vol": vol, "nt": nt or None,
             "vs": round(vol / q["volume"] * 100, 1) if q.get("volume") else None,
             "d1": round(oi - a1[code][0], 1) if code in a1 else None,
             "d5": round(oi - a5[code][0], 1) if code in a5 else None,

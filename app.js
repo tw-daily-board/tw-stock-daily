@@ -748,7 +748,21 @@ function renderPre() {
     `<div class="w2"><div>` + ftable(`期貨夜盤（近月，${md(nd)} 交易日）`, ["合約", "收盤", "漲跌", "漲跌幅", "最高", "最低", "成交量"], night,
       nightNote + `<p class="fn">夜盤為前一個交易日 15:00～隔天 05:00；期交所把它記在下一個交易日（遇到休市會跳過，例如週五晚上的夜盤記在週一）。漲跌相對前一個交易日的結算價（不是日盤收盤價）。手機版不顯示最高、最低。</p>`, "ngt") + `</div><div>` +
     ftable("匯率（期交所每日外幣參考匯率）", ["", ...fxd.map(md), "較前日"], fx,
-      `<p class="fn">每日外幣參考匯率為前一個交易日的資料；美元／新台幣數字變大＝新台幣貶值。手機版只顯示最近 3 天。</p>`, "fxt") + `</div></div>` + nightInstHtml(p.night_inst, nd) + worldHtml(p.world) + news;
+      `<p class="fn">每日外幣參考匯率為前一個交易日的資料；美元／新台幣數字變大＝新台幣貶值。手機版只顯示最近 3 天。</p>`, "fxt") + `</div></div>` + nightInstHtml(p.night_inst, nd) + stockNightHtml(p.stock_night, nd) + worldHtml(p.world) + news;
+}
+
+// 盤前：股票期貨夜盤（目前只有少數標的有夜盤）
+function stockNightHtml(sn, nd) {
+  if (!sn || !sn.length) return "";
+  const d = v => v % 1 ? 2 : 0;
+  const rows = sn.map(r => r.no_trade
+    ? `<tr><td class="name">${stockLink(r.code, esc(r.name))}</td><td class="mute">無成交</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0</td></tr>`
+    : `<tr><td class="name">${stockLink(r.code, esc(r.name))}<span class="mute2"> ${r.fut} ${r.month.slice(4)}月</span></td><td>${num(r.close, d(r.close))}</td>` +
+      `<td class="${cls(r.change)}">${sg(r.change, d(r.close))}</td><td class="${cls(r.pct)}">${r.pct == null ? "-" : sg(r.pct, 2) + "%"}</td>` +
+      `<td>${num(r.high, d(r.close))}</td><td>${num(r.low, d(r.close))}</td>` +
+      `<td class="${cls(r.prem)}">${r.prem == null ? "-" : sg(r.prem, 2) + "%"}${r.ex_cash ? '<span class="mute2"> 已扣息</span>' : ""}</td><td>${num(r.lots)}</td></tr>`);
+  return ftable(`股票期貨夜盤（${md(nd)} 交易日）`, ["標的", "收盤", "漲跌", "漲跌幅", "最高", "最低", "相對昨收", "成交(張)"], rows,
+    `<p class="fn">期交所目前只有少數股票期貨開放夜盤。同一標的有多個契約（一般型、小型）或多個月份時，價格取夜盤成交量最多的那一個；成交量為所有契約、月份合計後換算成張（1,000 股）。漲跌相對前一個交易日的結算價。「相對昨收」＝夜盤收盤相對前一日現貨收盤價，可當今天開盤的參考；今天除息的標的先把昨收扣掉現金股利（標示「已扣息」），因為期交所的參考價也已扣除。手機版不顯示最高、最低。</p>`, "ngt");
 }
 
 // ---- 夜盤三大法人（期交所盤後交易時段；只有交易口數，沒有未平倉） ----
@@ -986,7 +1000,7 @@ function ndSfut() {
       ["apct", "扣息後價差%", r => r.apct == null ? td("-") : `<td class="${cls(r.apct)}">${sg(r.apct, 2)}%</td>`], volC],
     oiu: [fut, ["fpct", "期貨漲跌", tdPct("fpct")], oiC, [per, `${perN}增減`, tdSg(per, 0)], ["oip", "增減%", r => r.oip == null ? td("-") : `<td class="${cls(r.oip)}">${sg(r.oip, 1)}%</td>`],
       [per === "d1" ? "d5" : "d1", per === "d1" ? "5 日增減" : "1 日增減", tdSg(per === "d1" ? "d5" : "d1", 0)], volC, ["bpct", "價差%", tdPct("bpct")]],
-    vol: [volC, ["volume", "現貨成交(張)", tdNum("volume")], ["vs", "期現比", r => td(r.vs == null ? "-" : num(r.vs, 1) + "%")], oiC, fut, ["bpct", "價差%", tdPct("bpct")]],
+    vol: [volC, ["nt", "其中夜盤", tdNum("nt")], ["volume", "現貨成交(張)", tdNum("volume")], ["vs", "期現比", r => td(r.vs == null ? "-" : num(r.vs, 1) + "%")], oiC, fut, ["bpct", "價差%", tdPct("bpct")]],
     cal: [fut, ["npx", "次月", r => td(`${num(r.npx, 2)}<span class="mute2"> ${r.next.slice(4)}月</span>`)], ["cal", "遠近價差", tdSg("cal", 2)], ["cpct", "占股價", tdPct("cpct")],
       ["nvol", "近月量(口)", tdNum("nvol")], ["nvol2", "次月量(口)", tdNum("nvol2")], ["noi2", "次月未平倉(口)", tdNum("noi2")]],
   };
@@ -997,7 +1011,7 @@ function ndSfut() {
     pos: "期貨近月價格高於現貨收盤（正價差），依價差占股價排序。", neg: "期貨近月價格低於現貨收盤（逆價差），依價差占股價排序。",
     div: `除息日在今天之後、近月到期（${md(f.exp)}）之前的標的。期交所遇現金股利會調整股票期貨契約（除息日起多單每口加、空單每口減「股利×每口股數」的權益數），所以「已公告」的標的期貨價格不需要預先扣股利；只有沒有調整公告的才另算扣息後價差。`,
     oiu: `所有月份未平倉合計（一般型、小型都換算成張）比 ${per === "d1" ? f.prev : f.prev5} 增加。`, oid: `所有月份未平倉合計比 ${per === "d1" ? f.prev : f.prev5} 減少。`,
-    vol: "所有月份、一般＋盤後成交量合計（換算成張），期現比＝期貨成交張數÷現貨成交張數。", cal: "次月結算價減近月結算價；正數代表遠月較貴（一般情況），負數代表遠月較便宜。",
+    vol: `所有月份、日盤＋夜盤成交量合計（換算成張；期交所把前一晚 15:00～隔天 05:00 的夜盤記在隔天，所以含 ${f.prev ? md(f.prev) + " " : "前一個交易日"}晚上的夜盤），期現比＝期貨成交張數÷現貨成交張數。目前只有少數股票期貨有夜盤。`, cal: "次月結算價減近月結算價；正數代表遠月較貴（一般情況），負數代表遠月較便宜。",
   }[s.mode];
   const oiNav = s.mode === "oiu" || s.mode === "oid" ? `<nav class="optnav">${[["d1", "1 日"], ["d5", "5 日"]].map(([k, tt]) => btn("data-sfp", k, tt, per === k, k === "d5" && !f.prev5)).join("")}</nav>` : "";
   const liqNav = s.mode === "div" ? "" : `<nav class="optnav">${SF_LIQ.map(([k, tt]) => btn("data-sfl", k, tt, s.liq === k)).join("")}</nav>`;

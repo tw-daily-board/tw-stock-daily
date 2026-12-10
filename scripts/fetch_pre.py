@@ -5,6 +5,8 @@
                所以今天早上查「今天」的日期就是昨晚的夜盤；漲跌是相對前一個交易日的結算價
   - 夜盤三大法人 期交所 futContractsDateAhDown（臺股期貨）、callsAndPutsDateAhDown（臺指選擇權）：盤後交易時段的
                自營商、投信、外資交易口數與金額（夜盤只有交易量，沒有未平倉）；同樣記在隔天的交易日
+  - 股期夜盤   期交所 futDataDown（commodity_id=all，交易時段＝盤後）；目前只有少數股票期貨有夜盤，
+               溢價＝夜盤收盤相對前一日現貨收盤價（當天除息者先扣現金股利）
   - 匯率       期交所 dailyFXRateDown（每日外幣參考匯率，最近一個交易日）
   - 今日事件   data/events.json（除權息）、data/daytrade.json（處置、暫停先賣後買）、data/latest.json（選擇權結算日）
   - 國際市場   fetch_world（Yahoo Finance／Nasdaq.com，非官方介面）：美歐亞指數、美股期貨、債息匯率原物料、台積電 ADR 與相關美股
@@ -50,6 +52,48 @@ def night(d):
                     "high": fetch_fut.fnum(r["最高價"]), "low": fetch_fut.fnum(r["最低價"]), "close": close, "change": chg,
                     "pct": round(chg / (close - chg) * 100, 2) if chg is not None and close - chg else None,
                     "volume": int(fetch_fut.fnum(r["成交量"]) or 0)})
+    return out
+
+
+def stock_night(d):
+    """股票期貨夜盤（目前只有少數標的有夜盤）：每個標的取夜盤成交量最多的商品與月份；
+    商品清單用 17:00 股票期貨流程快取的 data/sfut/products.json，沒有就向期交所抓"""
+    import fetch_sfut
+    try:
+        prods = {k: tuple(v) for k, v in json.loads(fetch_sfut.PRODUCTS.read_text(encoding="utf-8"))["products"].items()}
+    except (OSError, ValueError, KeyError):
+        from fetch_data import get_text
+        prods = fetch_sfut.products(get_text, d)
+    rows = fetch_fut.day_rows("futDataDown", f"down_type=1&commodity_id=all&commodity_id2=&{fetch_fut.rng(d)}", d, "全部期貨夜盤")
+    by = {}
+    for r in rows:
+        k, m = r["契約"].strip(), r["到期月份(週別)"].strip()
+        if r["交易時段"] != "盤後" or not k.endswith("F") or k[:-1] not in prods or not (m.isdigit() and len(m) == 6):
+            continue
+        code, name, sh = prods[k[:-1]]
+        v = int(fetch_fut.fnum(r["成交量"]) or 0)
+        b = by.setdefault(code, {"code": code, "name": name, "lots": 0.0, "best": None})
+        b["lots"] += v * sh / 1000
+        if fetch_fut.fnum(r["收盤價"]) is not None and (b["best"] is None or (v, sh) > b["best"][0]):
+            b["best"] = ((v, sh), k, r)
+    if not by:
+        raise RuntimeError(f"期交所 {d} 全部期貨行情裡沒有任何股票期貨夜盤資料列")
+    # 今天除息的標的：期交所的漲跌已對除息後參考價計算，溢價也改用「前一日收盤－現金股利」
+    ex = {x["code"]: x["cash"] for x in (read("events.json") or {}).get("exright", []) if x["d"] == d.isoformat() and x.get("cash")}
+    out = []
+    for b in sorted(by.values(), key=lambda b: -b["lots"]):
+        spot = tw_close(b["code"])
+        if spot and b["code"] in ex:
+            spot = round(spot - ex[b["code"]], 4)
+        if b["best"] is None:
+            out.append({"code": b["code"], "name": b["name"], "no_trade": True, "lots": 0, "spot": spot})
+            continue
+        (v, _), k, r = b["best"]
+        close, chg = fetch_fut.fnum(r["收盤價"]), fetch_fut.fnum(r["漲跌價"])
+        out.append({"code": b["code"], "name": b["name"], "fut": k, "month": r["到期月份(週別)"].strip(), "close": close, "change": chg,
+                    "pct": round(chg / (close - chg) * 100, 2) if chg is not None and close - chg else None,
+                    "high": fetch_fut.fnum(r["最高價"]), "low": fetch_fut.fnum(r["最低價"]), "volume": v, "lots": round(b["lots"]),
+                    "spot": spot, "ex_cash": ex.get(b["code"]), "prem": round((close / spot - 1) * 100, 2) if spot else None})
     return out
 
 
@@ -169,13 +213,19 @@ def build(d, now, warn, fallback=False, may_wait=lambda: False):
         print(f"夜盤三大法人失敗：{msg}")
         print("::error title=夜盤三大法人未產生::" + msg[:500].replace("\n", " "))
         ni = None
+    # 股票期貨夜盤：獨立處理，抓不到不影響其他盤前資料
+    try:
+        sn = stock_night(nd)
+    except Exception as e:  # noqa: BLE001
+        warn("股票期貨夜盤未更新", e)
+        sn = None
     fxs = fx(d)
     try:
         world = fetch_world.build(warn, tw_close("2330"), fxs[0]["values"][-1])
     except Exception as e:  # noqa: BLE001
         warn("國際市場未更新", e)
         world = None
-    return {"date": d.isoformat(), "night_date": nd.isoformat(), "night_from": session_start(nd), "updated_at": now, "night": nt, "night_inst": ni, "fx": fxs,
+    return {"date": d.isoformat(), "night_date": nd.isoformat(), "night_from": session_start(nd), "updated_at": now, "night": nt, "night_inst": ni, "stock_night": sn, "fx": fxs,
             "events": events(d), "world": world}
 
 

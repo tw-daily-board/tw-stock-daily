@@ -80,6 +80,13 @@ def msg_pre(today):
               f"外資選擇權　Call {net_lots(o['外資']['call_net'])}、Put {net_lots(o['外資']['put_net'])}"]
     else:
         L += ["", "<b>【夜盤三大法人】</b>尚未公布"]
+    sn = [r for r in (p.get("stock_night") or []) if not r.get("no_trade")][:4]
+    if sn:
+        L += ["", "<b>【股票期貨夜盤】</b>"]
+        for r in sn:
+            dd = 2 if r["close"] % 1 else 0
+            prem = f"｜相對昨收 {sg(r['prem'], 2)}%" + ("（已扣息）" if r.get("ex_cash") else "") if r.get("prem") is not None else ""
+            L.append(f"{mark(r['change'])} {esc(r['name'])} {num(r['close'], dd)}　{sg(r['change'], dd)}（{sg(r['pct'], 2)}%）{prem}")
     w = p.get("world")
     if w:
         pick = {x["sym"]: x for x in w["markets"]}
