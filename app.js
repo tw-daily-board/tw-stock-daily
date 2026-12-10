@@ -870,7 +870,7 @@ function ndForeign() {
   return `<h2 class="sec">外資持股比率（${f.date}）</h2><div class="sc opt">
     <nav class="optnav">${FH_MODES.map(([k, tt]) => btn("data-fhm", k, tt, s.mode === k)).join("")}</nav>${short}
     <p class="mute">依「${m[1]}」排序，取前 100 檔${s.mode === "avail" ? "（尚可投資比率低於 10% 或法令上限不是 100%）" : "（只列成交量 500 張以上的普通股）"}；變化單位為百分點。</p></div>
-    <div class="sc">${t.html}<p class="fn">資料來源：證交所「外資及陸資投資持股統計」、櫃買中心「僑外資及陸資持股比例排行表」。外資持股%＝全體外資及陸資持股÷發行股數；1／5／20 日為持股比率較 N 個交易日前的變化（百分點）。連續＝持股比率連續上升（下降）的交易日數。創區間新高＝高於近 ${f.days - 1} 個交易日的最高值（至少要有 ${f.min_hist} 天資料）。尚可投資%＝法令上限－目前持股，越低代表外資越接近買不下去。</p></div>`;
+    <div class="sc">${t.html}<p class="fn">資料來源：證交所「外資及陸資投資持股統計」、櫃買中心「僑外資及陸資持股比例排行表」。證交所通常隔一個交易日才公布，所以這裡多半是前一個交易日的持股（收盤價、成交量為最新一天）。外資持股%＝全體外資及陸資持股÷發行股數；1／5／20 日為持股比率較 N 個交易日前的變化（百分點）。連續＝持股比率連續上升（下降）的交易日數。創區間新高＝高於近 ${f.days - 1} 個交易日的最高值（至少要有 ${f.min_hist} 天資料）。尚可投資%＝法令上限－目前持股，越低代表外資越接近買不下去。</p></div>`;
 }
 const BB_PURPOSE = s => /員工/.test(s) ? "轉讓員工" : /信用|股東權益/.test(s) ? "維護信用" : /註銷|銷除/.test(s) ? "註銷" : s ? esc(s.slice(0, 8)) : "-";
 const bbPos = r => r.close == null || r.lo == null ? td("-") : r.close < r.lo ? `<td class="up">低於下限 ${num((r.lo / r.close - 1) * 100, 1)}%</td>`
@@ -923,6 +923,66 @@ function ndMacro() {
     `<td>${r.usd == null ? "-" : num(r.usd, 1)}</td><td class="${cls(r.yoy)}">${r.yoy == null ? "-" : sg(r.yoy, 2) + "%"}</td></tr>`; }).join("");
   return `<h2 class="sec">景氣指標（每月）</h2>${cards}<div class="sc"><table class="ft mac"><thead><tr><th>月份</th><th>燈號</th><th>分數</th><th>領先指標</th><th>月變化</th><th>同時指標</th><th>PMI</th><th>NMI</th><th>外銷訂單(億美元)</th><th>年增率</th></tr></thead><tbody>${body}</tbody></table>
     <p class="fn">資料來源：國家發展委員會「景氣指標及燈號」「臺灣採購經理人指數」、經濟部統計處「外銷訂單」（政府資料開放平臺）。景氣對策信號 9～16 分藍燈、17～22 黃藍燈、23～31 綠燈、32～37 黃紅燈、38～45 紅燈；國發會約每月 27 日公布上個月。領先、同時指標用「不含趨勢指數」（100 為長期趨勢），領先指標連續上升通常代表未來景氣轉好。PMI、NMI 50 以上為擴張，中經院約每月 1 日公布。外銷訂單約每月 20 日公布。三項資料公布日不同，所以最新月份不一定一樣；國發會每月會回溯修正歷史數字。手機版可左右滑動表格。</p></div>`;
+}
+
+// ---- 可轉債（事件 → 可轉債，data/cb.json） ----
+const CB_MODES = [["new", "新發行"], ["conv", "近期轉換／買回"], ["itm", "價內＋稀釋"], ["all", "全部"]];
+const cbState = { mode: "new" };
+function ndCb() {
+  const c = need("cb", ["cb"]);
+  if (!c) return '<div class="empty">載入中…</div>';
+  if (c.error) return '<div class="empty">可轉債資料尚未產生，之後排程會自動補上。</div>';
+  const s = cbState;
+  let rows = c.rows.map(r => ({ ...r, _cls: r.soon ? "past" : r.new ? "td0" : "" }));
+  const def = { new: { k: "issue_d", dir: -1 }, conv: { k: "chg_d", dir: -1 }, itm: { k: "dil", dir: -1 }, all: { k: "out", dir: -1 } }[s.mode];
+  if (s.mode === "new") rows = rows.filter(r => r.new || r.soon);
+  if (s.mode === "conv") rows = rows.filter(r => r.recent || (r.d_out != null && r.d_out < 0));
+  if (s.mode === "itm") rows = rows.filter(r => r.prem != null && r.prem > 0 && r.out > 0);
+  const t = stable("cb", rows, [
+    ["cb", "債券", r => `<td class="name">${esc(r.short)}<span class="mute2"> ${r.cb}</span></td>`], ["code", "代號", tdCode], ["name", "標的", tdName],
+    ["close", "收盤價", tdNum("close", 2)], ["conv_px", "轉換價*", tdNum("conv_px", 2)],
+    ["prem", "價內外*", r => r.prem == null ? td("-") : `<td class="${cls(r.prem)}">${sg(r.prem, 1)}%</td>`],
+    ["issue_d", "發行日", r => td(r.issue_d ? (r.soon ? `<span class="mute2">${md(r.issue_d)} 將發行</span>` : r.issue_d.slice(2).replace(/-/g, "/")) : "-")],
+    ["issue", "發行(億)", tdNum("issue", 2)], ["out", "餘額(億)", tdNum("out", 2)],
+    ["done_pct", "已轉換／買回", r => td(r.done_pct == null ? "-" : num(r.done_pct, 1) + "%")],
+    ["d_out", `餘額變化(${c.hist_days}日)`, r => r.d_out == null || !r.d_out ? td(r.d_out === 0 ? "0" : "-") : `<td class="${cls(r.d_out)}">${sg(r.d_out, 2)}</td>`],
+    ["dil", "可換股占股本*", r => td(r.dil == null ? "-" : num(r.dil, 2) + "%")],
+    ["chg_d", "最近變動", r => `<td class="lft">${r.chg_d && r.chg && r.chg !== "發行" ? `${md(r.chg_d)} ${esc(r.chg)}` : "-"}</td>`],
+    ["conv_to", "轉換截止", r => td(r.conv_to ? r.conv_to.slice(2).replace(/-/g, "/") : "-")],
+    ["put_d", "賣回日", r => td(r.put_d ? r.put_d.slice(2).replace(/-/g, "/") + (r.put_px ? `<span class="mute2"> ${num(r.put_px, 2)}</span>` : "") : "-")],
+  ], tsort.cb ? null : def, 300);
+  const note = { new: `近 ${c.new_days} 天發行（底色）與即將發行（灰字）的轉換債。`, conv: `最近 ${c.recent_days} 天公告餘額變動（轉換、買回、賣回），或近 ${c.hist_days} 個交易日餘額減少的轉換債。`,
+    itm: "收盤價高於轉換價（價內）且還有餘額：持有人轉換成股票賣出有利，可能增加股票供給；依「可換股占股本」排序。", all: "所有標的為上市櫃股票的國內轉換債，依餘額排序。" }[s.mode];
+  return `<h2 class="sec">可轉債（${c.date}）</h2><div class="sc opt">
+    <nav class="optnav">${CB_MODES.map(([k, tt]) => btn("data-cbm", k, tt, s.mode === k)).join("")}</nav>
+    <p class="mute">${note}共 ${t.n} 檔。</p></div>
+    <div class="sc">${t.html}<p class="fn">資料來源：櫃買中心「轉(交)換債發行資料」（每日）。餘額變化為今天餘額減 ${c.since} 的餘額（億元，負數＝被轉換成股票、公司買回或投資人賣回），快取從 ${c.since} 開始累積。已轉換／買回＝1－目前餘額÷發行總額。*轉換價只有「發行時」的價格，之後除權息、增資會依公式調降，所以價內外與可換股占股本都是估算（實際轉換價通常更低，價內程度會被低估）。可換股占股本＝目前餘額÷轉換價÷已發行股數，代表剩下的可轉債全部轉換時會增加多少股數。</p></div>`;
+}
+
+// 資金面（央行 M1B／M2 年增率、外匯存底），接在景氣指標下方
+function ndMoney() {
+  const m = store.macro;
+  if (!m || m.error || !m.money || !m.fx) return "";
+  const mo = m.money, fx = m.fx, a = mo.at(-1), f = fx.at(-1), f1 = fx.at(-2);
+  // 最近一次交叉：M1B 年增率由下往上穿過 M2＝黃金交叉，反之死亡交叉
+  let cross = null;
+  for (let i = mo.length - 1; i > 0; i--) {
+    const d0 = mo[i].m1b - mo[i].m2, d1 = mo[i - 1].m1b - mo[i - 1].m2;
+    if ((d0 > 0) !== (d1 > 0)) { cross = { ym: mo[i].ym, gold: d0 > 0 }; break; }
+  }
+  const gap = a.m1b - a.m2;
+  const fxBy = Object.fromEntries(fx.map((r, i) => [r.ym, { ...r, d: i ? r.usd - fx[i - 1].usd : null }]));
+  const mBy = Object.fromEntries(mo.map(r => [r.ym, r]));
+  const months = [...new Set([...mo.map(r => r.ym), ...fx.map(r => r.ym)])].sort().reverse().slice(0, 13);
+  const cards = `<div class="cards mac">
+    <div><h3>M1B 年增率（${a.ym}）</h3><p class="bd">${num(a.m1b, 2)}%</p><p class="mute">M2 ${num(a.m2, 2)}%・差 <span class="${cls(gap)}">${sg(gap, 2)}</span> 個百分點</p></div>
+    <div><h3>M1B／M2 交叉</h3><p class="bd ${cross ? (cross.gold ? "up" : "down") : ""}">${gap > 0 ? "M1B 在上" : "M1B 在下"}</p><p class="mute">${cross ? `最近一次${cross.gold ? "黃金交叉" : "死亡交叉"}：${cross.ym}` : "近 3 年沒有交叉"}</p></div>
+    <div><h3>外匯存底（${f.ym}）</h3><p class="bd">${num(f.usd * 10, 1)} 億美元</p><p class="mute">較上月 <span class="${cls(f.usd - f1.usd)}">${sg((f.usd - f1.usd) * 10, 1)}</span> 億美元</p></div></div>`;
+  const body = months.map(k => { const r = mBy[k] || {}, x = fxBy[k] || {}, g = r.m1b == null ? null : r.m1b - r.m2;
+    return `<tr><td class="name">${k}</td><td>${r.m1b == null ? "-" : num(r.m1b, 2) + "%"}</td><td>${r.m2 == null ? "-" : num(r.m2, 2) + "%"}</td>` +
+      `<td class="${cls(g)}">${g == null ? "-" : sg(g, 2)}</td><td>${x.usd == null ? "-" : num(x.usd * 10, 1)}</td><td class="${cls(x.d)}">${x.d == null ? "-" : sg(x.d * 10, 1)}</td></tr>`; }).join("");
+  return `<h2 class="sec">資金面（中央銀行，每月）</h2>${cards}<div class="sc"><table class="ft mac"><thead><tr><th>月份</th><th>M1B 年增率</th><th>M2 年增率</th><th>M1B－M2</th><th>外匯存底(億美元)</th><th>月變化</th></tr></thead><tbody>${body}</tbody></table>
+    <p class="fn">資料來源：中央銀行「貨幣總計數」（日平均數，年增率由央行公布）、「外匯存底」（月底數），皆取自政府資料開放平臺。M1B＝通貨淨額＋活期性存款（可隨時動用的錢）；M2＝M1B＋定期性存款等。M1B 年增率高於 M2 代表資金從定存轉向活存、較可能流入股市（常稱「資金行情」），由下往上穿過為黃金交叉、反之為死亡交叉；這是常見的觀察方式，不保證股市方向。貨幣總計數約每月 25 日公布上個月，外匯存底約每月 5 日公布。</p></div>`;
 }
 
 // ---- 借券賣出（data/sbl.json） ----
@@ -1135,6 +1195,7 @@ function bindNew(box) {
   set("[data-xk]", b => { exrState.kind = b.dataset.xk; });
   set("[data-fhm]", b => { ndState.mode = b.dataset.fhm; delete tsort.fh; });
   set("[data-bbv]", b => { ndState.bbv = b.dataset.bbv; });
+  set("[data-cbm]", b => { cbState.mode = b.dataset.cbm; delete tsort.cb; });
   set("[data-bm]", b => { sblState.mode = b.dataset.bm; delete tsort.sbl; });
   set("[data-mm]", b => { mgnState.mode = b.dataset.mm; delete tsort.mgn; });
   set("[data-mk]", b => { mgnState.kind = b.dataset.mk; });
@@ -1374,7 +1435,7 @@ function renderSS(box) {
   bindSSChart(res);
 }
 
-const NEW_TABS = { fh: ndForeign, bb: ndBuyback, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() };
+const NEW_TABS = { fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1473,7 +1534,7 @@ const GROUPS = [
   ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"]]],
   ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
   ["pick", "選股", ICON('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), [["val", "營收估值"], ["lt", "長期體質"], ["scr", "籌碼篩選"], ["ss", "個股查詢"]]],
-  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"], ["bb", "庫藏股"]]],
+  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"], ["bb", "庫藏股"], ["cb", "可轉債"]]],
   ["dt", "當沖", ICON('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), [["dt", "當沖觀察"]]],
 ];
 const groupOf = t => GROUPS.find(g => g[3].some(([k]) => k === t)) || GROUPS[0];

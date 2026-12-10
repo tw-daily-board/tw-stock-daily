@@ -446,7 +446,14 @@ def build():
     except Exception as e:  # noqa: BLE001
         warn("庫藏股資料未更新", e)
 
-    # 景氣指標（國發會燈號、PMI、外銷訂單，每月）：寫到 data/macro.json
+    # 可轉債（櫃買轉換債發行資料：新發行、餘額減少、潛在稀釋）：寫到 data/cb.json
+    import fetch_cb
+    try:
+        fetch_cb.update(get_json, quotes, trade_date)
+    except Exception as e:  # noqa: BLE001
+        warn("可轉債資料未更新", e)
+
+    # 景氣指標（國發會燈號、PMI、外銷訂單；央行 M1B／M2、外匯存底，每月）：寫到 data/macro.json
     import fetch_macro
     try:
         fetch_macro.update(get_text, get_bytes, get_json, warn)

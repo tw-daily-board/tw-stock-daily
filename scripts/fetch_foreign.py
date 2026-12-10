@@ -67,7 +67,8 @@ def fetch_day(get_json, d, gap):
 
 
 def update_cache(get_json, dates, gap, warn):
-    """dates：交易日（新→舊）。今天沒公布就丟 NotPublished；舊日子補不到只警告"""
+    """dates：交易日（新→舊）。證交所外資持股統計通常隔一個交易日才公布：今天還沒有就用前一個交易日，
+    連前一個交易日都沒有才丟 NotPublished；更早的日子補不到只警告"""
     CACHE.mkdir(parents=True, exist_ok=True)
     keep = dates[:DAYS]
     todo = [d for d in keep if not (CACHE / f"{d:%Y%m%d}.json").exists()]
@@ -77,8 +78,8 @@ def update_cache(get_json, dates, gap, warn):
         try:
             day = fetch_day(get_json, d, gap)
         except NotPublished:
-            if d == keep[0]:
-                raise
+            if d in keep[:2]:
+                continue   # 最近兩個交易日還沒公布屬正常，下次排程再補
             warn("外資持股歷史未補齊", f"{d} 查無資料")
             continue
         (CACHE / f"{d:%Y%m%d}.json").write_text(json.dumps(day, separators=(",", ":")))
@@ -87,8 +88,8 @@ def update_cache(get_json, dates, gap, warn):
         if p.name not in names:
             p.unlink()
     hist = [(d, json.loads(p.read_text())) for d in keep if (p := CACHE / f"{d:%Y%m%d}.json").exists()]
-    if not hist or hist[0][0] != keep[0]:
-        raise NotPublished(f"{keep[0]} 外資持股比率還沒抓到")
+    if not hist or hist[0][0] not in keep[:2]:
+        raise NotPublished(f"{keep[1]} 外資持股比率還沒公布（最新只有 {hist[0][0] if hist else '無'}）")
     return hist
 
 
