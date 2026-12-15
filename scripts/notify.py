@@ -172,6 +172,16 @@ def msg_fut(today):
         if sf["down"]:
             L.append("減少：" + "、".join(f"{esc(r['name'])} {sg(r['d1'])}" for r in sf["down"]))
         L.append("成交量前 3：" + "、".join(f"{esc(r['name'])} {num(r['vol'])} 張" for r in sf["vol"]))
+    try:
+        cy = load("cycle.json")
+    except (OSError, ValueError):
+        cy = None
+    if cy and cy.get("date") == f["date"]:
+        c = cy["current"] or (cy["cycles"][-1] if cy.get("settle_today") else None)
+        if c:
+            head = f"{mdw(c['from'])} 結算後累計" if cy["current"] else f"今天結算，本月週期（{mdw(c['from'])} 起）"
+            L += ["", f"<b>【結算週期】</b>{head}，台指期淨未平倉增減（口）",
+                  f"外資 {sg(c['fi'])}｜投信 {sg(c['it'])}｜自營商 {sg(c['dl'])}；同期加權 {sg(c['ret'], 2)}%（描述性，回測無預測力）"]
     L += ["", f'<a href="{SITE}#fut">看完整台指期</a>　<a href="{SITE}#ob">看選擇權建倉</a>']
     return "\n".join(L)
 

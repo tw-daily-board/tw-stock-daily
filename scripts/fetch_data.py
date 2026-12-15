@@ -597,6 +597,12 @@ def attach_fut(out, old):
                 out["fut"]["sfut"] = fetch_sfut.brief(get_text, today, warn)
             except Exception as e:  # noqa: BLE001
                 warn("股票期貨重點未更新", e)
+            # 結算週期法人動向（台指期每月結算日之間三大法人淨未平倉變化）：失敗不影響台指期
+            import fetch_cycle
+            try:
+                fetch_cycle.update(get_json, out["fut"], warn, REQUEST_GAP)
+            except Exception as e:  # noqa: BLE001
+                warn("結算週期法人動向未更新", e)
             return
         except fetch_fut.NotPublished as e:
             if time.time() + 300 < deadline:
