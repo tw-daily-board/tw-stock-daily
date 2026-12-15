@@ -1315,7 +1315,26 @@ function renderFut(f) {
       `<p class="fn">現貨為買賣超金額（億元）；其餘為淨未平倉，括號為較前一交易日${f.prev_date ? `（${f.prev_date}）` : ""}的變化；台指為臺股期貨（不含小台、微台）。${M ? "手機版不顯示選擇權的 Call／Put 金額。" : ""}</p>`, "m5") +
     renderRetail(f.retail) +
     ftable("十大交易人期權淨部位（口）", M ? ["", "特定人近月", "特定人其他", "非特定近月", "非特定其他"] : ["", "十大(特定人) 近月", "十大(特定人) 其他月", "十大(非特定人) 近月", "十大(非特定人) 其他月", "全市場OI"], large,
-      `<p class="fn">淨部位＝十大買方部位－十大賣方部位；特定人＝特定法人，非特定人＝其餘交易人；近月為最近月份契約，其他月含週契約；括號為較前一交易日的變化。${M ? "手機版不顯示全市場 OI。" : ""}</p>`, "m5");
+      `<p class="fn">淨部位＝十大買方部位－十大賣方部位；特定人＝特定法人，非特定人＝其餘交易人；近月為最近月份契約，其他月含週契約；括號為較前一交易日的變化。${M ? "手機版不顯示全市場 OI。" : ""}</p>`, "m5") + cycleHtml();
+}
+
+// 結算週期法人動向（data/cycle.json）：台指期每月結算日之間，三大法人台指期淨未平倉的變化與同期加權指數
+function cycleHtml() {
+  const c = need("cycle", ["fut"]);
+  if (!c || c.error) return "";
+  const M = isMob(), span = r => `${md(r.from)}${M ? "<br>" : ""}→${md(r.to)}`;
+  const k3 = [["fi", "外資"], ["it", "投信"], ["dl", "自營商"]];
+  const row = (r, cur) => `<tr class="${cur ? "td0" : ""}"><td class="name">${span(r)}${cur ? '<span class="mute2"> 本週期</span>' : ""}</td>` +
+    `<td class="${cls(r.ret)}">${sg(r.ret, 2)}%</td>` + (M ? "" : `<td>${r.days}</td>`) +
+    k3.map(([k]) => `<td class="${cls(r[k])}">${sg(r[k])}</td>`).join("") + (M ? "" : k3.map(([k]) => td(sg(r[k + "_lv"]))).join("")) + "</tr>";
+  const rows = (c.current ? [row(c.current, true)] : []).concat(c.cycles.slice().reverse().map(r => row(r)));
+  const cur = c.current;
+  const head = cur ? `<div class="cards mac">${k3.map(([k, n]) => `<div><h3>${n}（${md(cur.from)} 結算後）</h3><p class="bd ${cls(cur[k])}">${sg(cur[k])} 口</p><p class="mute">淨未平倉 ${sg(cur[k + "_lv"])} 口</p></div>`).join("")}
+    <div><h3>同期加權指數</h3><p class="bd ${cls(cur.ret)}">${sg(cur.ret, 2)}%</p><p class="mute">${sg(cur.pts, 0)} 點・${cur.days} 個交易日・下次結算 ${md(c.next_settle)}</p></div></div>`
+    : `<p class="mute">今天 ${c.date} 是結算日，新週期從今天開始。</p>`;
+  return `<h2 class="sec">結算週期法人動向（台指期淨未平倉變化）</h2>${head}` +
+    `<div class="sc"><table class="ft ${M ? "m5" : "mac"}"><thead><tr><th>週期</th><th>加權</th>${M ? "" : "<th>交易日</th>"}${k3.map(([, n]) => `<th>${M ? n.slice(0, 2) : n + "增減"}</th>`).join("")}${M ? "" : k3.map(([, n]) => `<th>${n}期末</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>
+    <p class="fn">以台指期每月結算日（第三個星期三，遇休市順延）為分界，增減＝期末－期初（上一次結算日收盤）的臺股期貨淨未平倉（口，所有月份合計；三大法人資料沒有分月份）。換月（近月平倉、轉到次月）不會改變所有月份合計，所以這個數字反映的是整個週期加碼或減碼的方向。<b>這是描述性資料，不是訊號</b>：2024/01～2026/11 共 34 個週期回測，三家的增減和同期、下一週期的指數方向都沒有穩定關係（方向一致約一半）；外資的空單有很大部分是現貨避險，持股市值越大空單越多，投信多單很多來自槓桿型 ETF。${M ? "手機版不顯示交易日與期末水位。" : ""}資料來源：期交所三大法人（區分各期貨契約）、證交所加權指數。</p></div>`;
 }
 
 // ---- 個股查詢：輸入代號或名稱，把這檔股票在網站各處的資料集中在一頁 ----
