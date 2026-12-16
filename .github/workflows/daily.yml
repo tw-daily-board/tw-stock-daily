@@ -114,4 +114,17 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python scripts/notify.py "${{ steps.job.outputs.require }}"
+        run: |
+          python scripts/notify.py "${{ steps.job.outputs.require }}"
+          bash scripts/save_notified.sh
+      # 15:15 期貨時段失敗（例如期交所暫時擋連線）時 15:30 那則沒送出：17:00 股票時段抓到今天的期貨資料就補發，
+      # 已送出（data/notified.json 記錄今天）就跳過
+      - name: 補發期貨推播
+        if: ${{ !cancelled() && steps.job.outputs.require == 'stock' }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python scripts/notify.py fut --catchup
+          bash scripts/save_notified.sh

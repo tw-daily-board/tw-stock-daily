@@ -4,9 +4,11 @@
 金鑰放在 GitHub Secrets（TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID），由 workflow 以環境變數傳入，不寫進任何檔案。
 資料不是今天的就不推送（只印警告），避免把舊資料當成今天的發出去。
 
-用法：python scripts/notify.py pre|fut|margin [--dry-run] [--test]
+用法：python scripts/notify.py pre|fut|margin [--dry-run] [--test] [--catchup]
   --dry-run：只印出訊息、不送出，也不等到推送時間
   --test：設定確認用（telegram-test.yml）：用現有資料、加上「測試」標題立刻送出，不檢查日期、不等時間
+  --catchup：補發用（17:00 股票時段帶 fut）：data/notified.json 記錄今天已送出就跳過；
+             否則資料是今天的就立刻送出，開頭標明「補發」
 """
 import html
 import json
@@ -24,6 +26,7 @@ DATA = ROOT / "data"
 SITE = "https://tw-daily-board.github.io/tw-stock-daily/"
 TW = timezone(timedelta(hours=8))
 SEND_AT = {"pre": (7, 50), "fut": (15, 30), "margin": (21, 0)}   # 資料比這個時間早好，就等到這個時間再推
+SENT = DATA / "notified.json"   # 各時段最後一次推送成功的日期 {"fut": "YYYY-MM-DD", ...}
 WEEK = "一二三四五六日"
 TOP = 5
 
@@ -284,10 +287,21 @@ def send(token, chat, text):
     raise last
 
 
+def sent_log():
+    try:
+        return json.loads(SENT.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def main():
     slot, dry, test = sys.argv[1], "--dry-run" in sys.argv, "--test" in sys.argv
+    catchup = "--catchup" in sys.argv
     now = datetime.now(TW)
     today = now.date().isoformat()
+    if catchup and sent_log().get(slot) == today:
+        print(f"今天的 {slot} 推播已送出，不用補發")
+        return
     if test:
         data_date = {"pre": lambda: load("pre.json")["date"], "fut": lambda: load("latest.json")["fut"]["date"],
                      "margin": lambda: load("margin.json")["date"]}[slot]()
@@ -296,8 +310,11 @@ def main():
         try:
             text = BUILD[slot](today)
         except Stale as e:
-            print(f"::warning title=Telegram 未推送（{slot}）::{e}")
+            print(f"::warning title=Telegram 未推送（{slot}{'補發' if catchup else ''}）::{e}")
             return
+        if catchup:
+            h, mi = SEND_AT[slot]
+            text = f"⏰ <b>補發</b>：{h:02d}:{mi:02d} 未能準時推送（資料當時尚未取得），以下為 {now:%H:%M} 補發\n\n" + text
     if dry:
         print(text)
         return
@@ -309,7 +326,7 @@ def main():
         print("::warning title=Telegram 未設定::沒有 TELEGRAM_BOT_TOKEN 或 TELEGRAM_CHAT_ID，略過推送")
         return
     h, mi = SEND_AT[slot]
-    wait = 0 if test else (now.replace(hour=h, minute=mi, second=0, microsecond=0) - now).total_seconds()
+    wait = 0 if test or catchup else (now.replace(hour=h, minute=mi, second=0, microsecond=0) - now).total_seconds()
     if wait > 0:
         print(f"等到 {h:02d}:{mi:02d} 再推送（{int(wait)} 秒）")
         time.sleep(wait)
@@ -318,7 +335,11 @@ def main():
     except Exception as e:  # noqa: BLE001
         print(f"::error title=Telegram 推送失敗（{slot}）::{e}")
         sys.exit(1)
-    print(f"已推送 Telegram（{slot}）")
+    print(f"已推送 Telegram（{slot}{'補發' if catchup else ''}）")
+    if not test:   # 記下今天已送出，17:00 才知道 15:30 那則要不要補發（workflow 會另外提交這個檔案）
+        log = sent_log()
+        log[slot] = today
+        SENT.write_text(json.dumps(log, ensure_ascii=False, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":
