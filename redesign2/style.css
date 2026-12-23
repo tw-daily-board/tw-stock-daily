@@ -715,3 +715,5 @@ p.cpn{font-size:12px;color:var(--mute);margin:6px 14px 4px;line-height:1.45}
 .rail2 .rlb.rtop.r2{top:-4px}
 .rail2{margin-top:14px}
 table.cp{border-collapse:separate;border-spacing:0}
+/* 收合後的表格只剩縱向 1～2px 的框線溢出：不要在卡片裡出現縱向捲軸 */
+@media (max-width:760px){.scroll:has(table.cp),.sc:has(>table.cp){overflow-y:hidden}}
