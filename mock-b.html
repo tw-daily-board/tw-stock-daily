@@ -65,6 +65,7 @@ nav.bot a{color:var(--f3);text-decoration:none;text-align:center;min-width:56px}
 .dr.cl{box-shadow:inset 3px 0 0 var(--amb)}
 .tag{display:inline-block;font-size:10px;padding:0 5px;border-radius:3px;margin-right:4px;background:var(--p2);color:var(--f2)}.tag.o{color:var(--blu)}.tag.s{color:var(--amb)}
 @media(min-width:900px){.g{grid-template-columns:1fr 1fr 1fr}.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}nav.bot{display:none}body{padding-bottom:0}.tabs{max-width:560px}}
+.shot nav.bot{position:static;margin-top:10px}.shot{padding-bottom:0!important}
 </style></head><body><div class="wrap">
 <div class="top"><b>台股<i>・</i>刻度</b><div class="st"><span><i class="led"></i>期貨 12/23</span><span><i class="led w"></i>股票 12/22</span></div></div>
 <div class="tabs"><a href="#home" class="on">今日</a><a href="#map">交易地圖</a><a>研究統計</a></div>
@@ -150,6 +151,7 @@ function map() {
   <h2><span>${SIM}總經事件</span></h2><div class="it"><ol class="tp">${M.calendar.events.map(e => `<li><span class="mono">${e.at.slice(5, 16).replace("T", " ")}</span><span>${e.cc}・${e.title}（${e.impact}）</span></li>`).join("")}</ol></div></div></div>`;
 }
 function go() { const h = location.hash.slice(1) || "home"; $("#view").innerHTML = h === "map" ? map() : home(); document.querySelectorAll("nav a,.tabs a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + h)); }
+if (location.search.includes("shot")) document.body.classList.add("shot");
 addEventListener("hashchange", go); go();
 </script>
 <style>.spk polyline{stroke:var(--blu);stroke-width:1.5}.spk circle{fill:var(--amb)}.spk .zl{stroke:var(--line);stroke-dasharray:2 2}</style>

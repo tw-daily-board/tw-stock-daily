@@ -74,6 +74,7 @@ table.ev{width:100%;border-collapse:collapse;font-size:13px}table.ev td{padding:
   .desk-nav{display:flex!important}
 }
 .desk-nav{display:none;gap:22px;font-size:13px;padding:8px 0;border-bottom:1px solid var(--rule)}.desk-nav a{color:var(--ink3);text-decoration:none}.desk-nav a.on{color:var(--ink);font-weight:700}
+.shot nav.bot{position:static;margin-top:10px}.shot{padding-bottom:0!important}
 </style></head><body>
 <div class="wrap">
   <div class="mast"><b>台股盤後速覽</b><span>2026 年 12 月 23 日 星期三</span></div>
@@ -159,5 +160,6 @@ function map() {
   <h2>${SIM}未來幾天的總經事件</h2><table class="ev">${M.calendar.events.map(e => `<tr><td>${e.at.slice(5, 16).replace("T", " ")}</td><td>${e.cc}・${e.title}</td><td>${e.impact}</td></tr>`).join("")}</table>`;
 }
 function go() { const h = location.hash.slice(1) || "home"; $("#view").innerHTML = h === "map" ? map() : home(); document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + h)); }
+if (location.search.includes("shot")) document.body.classList.add("shot");
 addEventListener("hashchange", go); go();
 </script></body></html>
