@@ -141,18 +141,18 @@ function ladder(H) {
   return `<div class="lad" style="height:${H}px">
    <div class="bd" style="top:${y(R.up2)}px;height:${y(R.dn2) - y(R.up2)}px;background:var(--band2)"></div>
    <div class="bd" style="top:${y(R.up1)}px;height:${y(R.dn1) - y(R.up1)}px;background:var(--band1)"></div><div class="axis"></div>
-   <div class="cl" style="top:${y(37020)}px;height:${y(36460) - y(37020)}px" title="密集區"></div><div class="tx l" style="top:${y(36760)-8}px;right:calc(50% + 6px);font-size:10px;color:#9a7b00;writing-mode:vertical-rl;letter-spacing:.2em">密集</div>
+   <div class="cl" style="top:${y(37000)-7}px;height:14px" title="密集區"></div><div class="cl" style="top:${y(36500)-7}px;height:${y(36483)-y(36500)+14}px" title="密集區"></div>
    ${left.map(l => `<div class="lv l" style="top:${y(l.price)}px"></div>`).join("")}${right.map(l => `<div class="lv r" style="top:${y(l.price)}px"></div>`).join("")}
    ${place(left).map(([l, t]) => `<div class="tx l" style="top:${t}px"><b>${nf(l.price)}</b>${lab(l)} ${d(l)}</div>`).join("")}
    ${place(right).map(([l, t]) => `<div class="tx r" style="top:${t}px"><b>${nf(l.price)}</b>${lab(l)} ${extra(l) ? `<i>${extra(l)}</i>` : ""} ${d(l)}</div>`).join("")}
    <div class="ref" style="top:${y(M.ref)}px"></div><div class="refl" style="top:${y(M.ref)}px">${nf(M.ref)} 收</div></div>
-   <div class="side"><span>← σ 區間・整數關卡</span><span>選擇權壓力支撐・痛點 →</span></div>`;
+   <div class="side"><span>← σ 區間・整數關卡（黃＝密集）</span><span>選擇權壓力支撐・痛點 →</span></div>`;
 }
 function bline(arr, key, w = 150, h = 44) { return spark(arr.map(x => x[key]), w, h); }
 function map() {
   const b = M.basis, h = R.hit;
   return `<p class="kick">今日交易地圖・期貨 12/23 收盤後</p>
-  <h1 class="lead" style="font-size:24px">參考價 37,364。黃色那一段，<em>37,000 到 36,483</em> 是 60 點內疊了 3 個價位的密集區。</h1>
+  <h1 class="lead" style="font-size:24px">參考價 37,364。下方 <em>37,000</em> 與 <em>36,500</em> 兩處，各有不同種類的價位疊在 60 點內。</h1>
   <p class="how">±1σ＝台指 VIX 37.42 ÷ √252。近 ${h.n} 日收盤落在前一天 ±1σ 內 ${h.within} 天（${h.pct}%，95% 信賴區間 ${h.lo}～${h.hi}%，Wilson 法）。</p>
   ${ladder(560)}
   <h2>基差與價差</h2><div class="kv"><div><h3>基差</h3><p class="up">+${b.basis}</p><small>正價差</small>${bline(b.hist, "basis", 100, 30)}</div><div><h3>近遠月價差</h3><p>+${b.spread}</p><small>近 23 日 96～174</small>${bline(b.hist, "spread", 100, 30)}</div><div><h3>距結算</h3><p>28 天</p><small>1/20（三）</small></div></div>
