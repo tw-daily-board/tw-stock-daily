@@ -1598,21 +1598,21 @@ function renderStats() {
   // 樣本不足（n < min_n）的列整列變淡，不另外加標籤（手機上太擠）
   const few = x => x && !x.enough ? "few" : "";
   const sub = t => `<br><span class="mute sm">${t}</span>`;
-  const pm = (x, d = 2, u = "%") => x ? `${sg(x.mean, d)}${u}${x.se != null ? sub(`±${num(x.se, d)}`) : ""}` : "-";
-  const pr = x => x ? `${num(x.pct, 1)}%${sub(`±${num(x.se, 1)}・${x.k}/${x.n}`)}` : "-";
-  const fewNote = `<p class="fn">淡色列＝樣本不足（n 少於 ${st.min_n}），先別當真。</p>`;
+  const pm = (x, d = 2, u = "%") => x ? `${sg(x.mean, d)}${u}${sub(x.se != null ? `±${num(x.se, d)}` : "樣本太少")}` : "-";
+  const pr = x => x ? `${num(x.pct, 1)}%${sub(`${num(x.lo, 0)}～${num(x.hi, 0)}%・${x.k}/${x.n}`)}` : "-";
+  const fewNote = `<p class="fn">淡色列＝樣本不足（n 少於 ${st.min_n}），先別當真。比例下一行是 95% 信賴區間（Wilson 法）；平均下一行是 ±1 個標準誤，n 少於 5 不算標準誤。</p>`;
   const fn = t => `<p class="fn">${t}</p>`;
   const sig = st.signals, g = st.gaps, nu = st.night_us, fc = st.foreign_cost;
   // 1 綜合訊號命中率
   const vrows = (sig?.verdicts || []).map(v => `<tr class="${few(v)}"><td>${esc(v.verdict)}</td><td>${v.n}</td><td class="${cls(v.mean)}">${pm(v)}</td><td>${pr(v.up)}</td></tr>`);
   const base = sig?.baseline;
-  const side = x => x ? `${sg(x.mean, 2)}%${sub(`${x.se != null ? `±${num(x.se, 2)}・` : ""}n=${x.n}`)}` : "-";
+  const side = x => x ? `${sg(x.mean, 2)}%${sub(`${x.se != null ? `±${num(x.se, 2)}` : "樣本太少"}・n=${x.n}`)}` : "-";
   const irows = (sig?.items || []).filter(x => x.term === "short").map(x => `<tr class="${few(x.hit)}"><td class="l">${esc(x.name)}</td><td class="${cls(x.bull?.mean)}">${side(x.bull)}</td><td class="${cls(x.bear?.mean)}">${side(x.bear)}</td><td>${pr(x.hit)}</td></tr>`);
   const s1 = `<h2 class="sec">綜合訊號命中率（${sig?.from ? md(sig.from) + "～" + md(sig.to) : "-"}）</h2><div class="sc">
     <table class="ft"><thead><tr><th>短線判讀</th><th>n</th><th>隔日漲跌</th><th>隔日上漲</th></tr></thead><tbody>${vrows.join("")}
     ${base ? `<tr class="mute"><td>全部交易日（對照）</td><td>${base.n}</td><td>${pm(base)}</td><td>-</td></tr>` : ""}</tbody></table>
     <table class="ft"><thead><tr><th>短線項目</th><th>偏多時隔日</th><th>偏空時隔日</th><th>命中率</th></tr></thead><tbody>${irows.join("") || '<tr><td colspan="4" class="mute">還沒有資料</td></tr>'}</tbody></table>
-    ${fewNote}${fn(`隔日漲跌（平均，下一行是標準誤）＝下一個交易日台指期近月日盤收盤相對當天的漲跌 %，換月那天不算。方向命中＝判偏多隔日漲、判偏空隔日跌。標準誤＝標準差÷√n（比例用 √(p(1−p)/n)）；平均 ±2 個標準誤仍跨過 0 或對照組，就看不出有預測力。n 少於 ${st.min_n} 標「樣本不足」。綜合訊號的判讀從 ${sig?.from || "-"} 開始存檔，之後每天累積；這是描述性統計，沒有做樣本外驗證，也沒有扣交易成本。`)}</div>`;
+    ${fewNote}${fn(`隔日漲跌（平均，下一行是標準誤）＝下一個交易日台指期近月日盤收盤相對當天的漲跌 %，換月那天不算。方向命中＝判偏多隔日漲、判偏空隔日跌。標準誤＝標準差÷√n；平均 ±2 個標準誤仍跨過 0 或對照組，就看不出有預測力。命中率、上漲比例的區間是 95% 信賴區間（Wilson 法，n 小或接近 0%、100% 時比 ±標準誤可靠）；區間跨過 50% 就看不出比丟銅板好。n 少於 ${st.min_n} 標「樣本不足」。綜合訊號的判讀從 ${sig?.from || "-"} 開始存檔，之後每天累積；這是描述性統計，沒有做樣本外驗證，也沒有扣交易成本。`)}</div>`;
   // 2 跳空與回補
   const bk = b => b.hi ? `${num(b.lo)}～${num(b.hi)} 點` : `${num(b.lo)} 點以上`;
   const grows = (g?.buckets || []).map(b => `<tr class="${few(b.all)}"><td>${bk(b)}</td><td>${b.all?.n ?? 0}</td><td>${pr(b.all)}</td><td class="mh">${pr(b.up)}</td><td class="mh">${pr(b.down)}</td></tr>`);
@@ -1622,7 +1622,7 @@ function renderStats() {
     <table class="ft"><thead><tr><th>跳空幅度</th><th>n</th><th>當天回補</th><th class="mh">向上跳空</th><th class="mh">向下跳空</th></tr></thead><tbody>${grows.join("")}</tbody></table>
     ${fewNote}${fn("跳空＝台指期近月日盤開盤－前一個交易日日盤收盤（換月那天不算）。回補＝當天日盤最高到最低之間有碰到前一日收盤。夜盤收盤是同一個月份契約才比。資料：期交所每日行情，第一次回補約 13 個月，之後每天累積。")}</div>`;
   // 3 夜盤與美股連動
-  const crow = (k, x) => x ? `<tr class="${few(x)}"><td>${k}</td><td>${x.n}</td><td>${num(x.r, 2)}${sub("±" + num(x.r_se, 2))}</td><td>${num(x.beta, 2)}${sub("±" + num(x.beta_se, 2))}</td></tr>` : `<tr><td>${k}</td><td colspan="3" class="mute">還沒有資料</td></tr>`;
+  const crow = (k, x) => x ? `<tr class="${few(x)}"><td>${k}</td><td>${x.n}</td><td>${num(x.r, 2)}${sub("±" + num(x.r_se, 2))}</td><td>${num(x.beta, 2)}${sub("±" + num(x.beta_se, 2))}</td></tr>` : `<tr><td>${k}</td><td colspan="3" class="mute">資料不到 5 筆</td></tr>`;
   const s3 = `<h2 class="sec">夜盤與美股連動</h2><div class="sc"><table class="ft"><thead><tr><th>美股</th><th>n</th><th>相關係數</th><th>beta</th></tr></thead><tbody>${crow("NQ 期貨", nu?.NQ)}${crow("費城半導體", nu?.SOX)}</tbody></table>
     ${fn("夜盤報酬＝夜盤收盤÷前一個交易日日盤收盤－1；美股報酬＝夜盤那一晚美股收盤對前一天收盤。beta＝美股漲 1% 時夜盤平均漲多少 %。美股收盤取自 Yahoo 圖表介面（公開但非官方）。相關不代表可以拿來交易：美股收盤時夜盤也差不多收了。")}</div>`;
   // 4 外資留倉成本（推估）

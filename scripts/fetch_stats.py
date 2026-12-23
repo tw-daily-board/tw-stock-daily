@@ -25,6 +25,8 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from fetch_map import wilson  # 比例一律用同一個 Wilson 區間（地圖的 ±1σ 命中率也用它）
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 ARC = DATA / "archive"
@@ -160,20 +162,24 @@ def update_us(warn):
 
 
 # ---------- 統計工具 ----------
+MIN_SE_N = 5  # n 少於這個數，標準誤本身就不可靠，不顯示，頁面改標「樣本太少」
+
+
 def mean_se(xs):
     n = len(xs)
     if n == 0:
         return None
     m = sum(xs) / n
-    se = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1) / n) if n > 1 else None
-    return {"n": n, "mean": round(m, 3), "se": se and round(se, 3), "enough": n >= MIN_N}
+    se = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1) / n) if n >= MIN_SE_N else None
+    return {"n": n, "mean": round(m, 3), "se": se if se is None else round(se, 3), "enough": n >= MIN_N}
 
 
-def ratio_se(k, n):
+def ratio_ci(k, n):
+    """比例＋Wilson 95% 信賴區間（百分比）。n=0 回 None；0/n、n/n 也有合理的區間。"""
     if not n:
         return None
-    p = k / n
-    return {"n": n, "k": k, "pct": round(p * 100, 1), "se": round(math.sqrt(p * (1 - p) / n) * 100, 1), "enough": n >= MIN_N}
+    lo, hi = wilson(k, n)
+    return {"n": n, "k": k, "pct": round(k / n * 100, 1), "lo": lo, "hi": hi, "enough": n >= MIN_N}
 
 
 def tx_series():
@@ -204,12 +210,12 @@ def signal_stats(tx):
         for k, b in json.loads(r.get("bias") or "{}").items():
             if b:
                 by_item.setdefault(k, {1: [], -1: []})[1 if b > 0 else -1].append(ret[d])
-    verdicts = [{"verdict": v, **mean_se(xs), "up": ratio_se(sum(x > 0 for x in xs), len(xs))} for v, xs in sorted(by_v.items(), key=lambda kv: -len(kv[1]))]
+    verdicts = [{"verdict": v, **mean_se(xs), "up": ratio_ci(sum(x > 0 for x in xs), len(xs))} for v, xs in sorted(by_v.items(), key=lambda kv: -len(kv[1]))]
     items = []
     for k, g in by_item.items():
         hits = sum(x > 0 for x in g[1]) + sum(x < 0 for x in g[-1])
         n = len(g[1]) + len(g[-1])
-        items.append({"term": k.split(":")[0], "name": k.split(":", 1)[1], "bull": mean_se(g[1]), "bear": mean_se(g[-1]), "hit": ratio_se(hits, n)})
+        items.append({"term": k.split(":")[0], "name": k.split(":", 1)[1], "bull": mean_se(g[1]), "bear": mean_se(g[-1]), "hit": ratio_ci(hits, n)})
     items.sort(key=lambda x: (x["term"] != "short", -(x["hit"] or {}).get("n", 0)))
     dates = sorted(d for d in daily if d in ret and daily[d].get("short"))
     return {"verdicts": verdicts, "items": items, "from": dates[0] if dates else None, "to": dates[-1] if dates else None,
@@ -228,8 +234,8 @@ def gap_stats(tx):
     for lo_, hi_ in GAP_BUCKETS:
         g = [x for x in out if abs(x["gap"]) >= lo_ and (hi_ is None or abs(x["gap"]) < hi_)]
         up, dn = [x for x in g if x["gap"] > 0], [x for x in g if x["gap"] < 0]
-        buckets.append({"lo": lo_, "hi": hi_, "all": ratio_se(sum(x["filled"] for x in g), len(g)),
-                        "up": ratio_se(sum(x["filled"] for x in up), len(up)), "down": ratio_se(sum(x["filled"] for x in dn), len(dn))})
+        buckets.append({"lo": lo_, "hi": hi_, "all": ratio_ci(sum(x["filled"] for x in g), len(g)),
+                        "up": ratio_ci(sum(x["filled"] for x in up), len(up)), "down": ratio_ci(sum(x["filled"] for x in dn), len(dn))})
     gn = [abs(x["gap_night"]) for x in out if x["gap_night"] is not None]
     return {"n": len(out), "from": out[0]["date"] if out else None, "to": out[-1]["date"] if out else None, "buckets": buckets,
             "abs_gap": mean_se([abs(x["gap"]) for x in out]), "abs_gap_night": mean_se(gn), "recent": out[-10:]}
@@ -237,7 +243,7 @@ def gap_stats(tx):
 
 def corr(xs, ys):
     n = len(xs)
-    if n < 3:
+    if n < MIN_SE_N:
         return None
     mx, my = sum(xs) / n, sum(ys) / n
     sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
