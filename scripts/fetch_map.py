@@ -30,6 +30,18 @@ CAL_COUNTRIES = {"USD": "美", "JPY": "日", "CNY": "中", "EUR": "歐"}
 CAL_IMPACT = {"High": "高", "Medium": "中"}
 
 
+def wilson(k, n, z=1.96):
+    """比例 k/n 的 Wilson 信賴區間（預設 95%），回傳 (下限 %, 上限 %)；n=0 回傳 (None, None)。
+    小樣本或全中／全不中時不會像 √(p(1−p)/n) 那樣算出 ±0（例：3/3 → 43.9%～100%）"""
+    if not n:
+        return None, None
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return round(max(0.0, c - h) * 100, 1), round(min(1.0, c + h) * 100, 1)
+
+
 def load(name):
     try:
         return json.loads((DATA / name).read_text())
@@ -86,7 +98,7 @@ def range_view(trend, ref):
         "vix": last["vix"], "vix_date": last["date"], "sigma_pct": round(sig * 100, 2), "sigma_pts": round(ref * sig),
         "up1": round(ref * (1 + sig)), "dn1": round(ref * (1 - sig)), "up2": round(ref * (1 + 2 * sig)), "dn2": round(ref * (1 - 2 * sig)),
         "hit": None if not n else {"n": n, "within": sum(hits), "pct": round(p * 100, 1),
-                                   "se": round(math.sqrt(p * (1 - p) / n) * 100, 1), "from": rows[0]["date"], "to": last["date"]},
+                                   "lo": wilson(sum(hits), n)[0], "hi": wilson(sum(hits), n)[1], "from": rows[0]["date"], "to": last["date"]},
     }
 
 
