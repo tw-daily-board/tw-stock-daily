@@ -1590,7 +1590,53 @@ function renderMap() {
     `<p class="fn">更新 ${m.generated_at.replace("T", " ").slice(5, 16)}。數字都來自網站已有的期貨、選擇權、VIX 資料（總經事件除外），和台指期、選擇權頁同一份資料。僅供參考，不構成投資建議。</p>`;
 }
 
-const NEW_TABS = { map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
+// ---- 研究統計（data/stats.json，由 scripts/fetch_stats.py 用長期存檔計算）----
+function renderStats() {
+  const st = need("stats", ["stat"]);
+  if (!st) return '<div class="empty">載入中…</div>';
+  if (st.error) return '<div class="empty">研究統計尚未產生，下一班排程會自動補上。</div>';
+  // 樣本不足（n < min_n）的列整列變淡，不另外加標籤（手機上太擠）
+  const few = x => x && !x.enough ? "few" : "";
+  const sub = t => `<br><span class="mute sm">${t}</span>`;
+  const pm = (x, d = 2, u = "%") => x ? `${sg(x.mean, d)}${u}${sub(x.se != null ? `±${num(x.se, d)}` : "樣本太少")}` : "-";
+  const pr = x => x ? `${num(x.pct, 1)}%${sub(`${num(x.lo, 0)}～${num(x.hi, 0)}%・${x.k}/${x.n}`)}` : "-";
+  const fewNote = `<p class="fn">淡色列＝樣本不足（n 少於 ${st.min_n}），先別當真。比例下一行是 95% 信賴區間（Wilson 法）；平均下一行是 ±1 個標準誤，n 少於 5 不算標準誤。</p>`;
+  const fn = t => `<p class="fn">${t}</p>`;
+  const sig = st.signals, g = st.gaps, nu = st.night_us, fc = st.foreign_cost;
+  // 1 綜合訊號命中率
+  const vrows = (sig?.verdicts || []).map(v => `<tr class="${few(v)}"><td>${esc(v.verdict)}</td><td>${v.n}</td><td class="${cls(v.mean)}">${pm(v)}</td><td>${pr(v.up)}</td></tr>`);
+  const base = sig?.baseline;
+  const side = x => x ? `${sg(x.mean, 2)}%${sub(`${x.se != null ? `±${num(x.se, 2)}` : "樣本太少"}・n=${x.n}`)}` : "-";
+  const irows = (sig?.items || []).filter(x => x.term === "short").map(x => `<tr class="${few(x.hit)}"><td class="l">${esc(x.name)}</td><td class="${cls(x.bull?.mean)}">${side(x.bull)}</td><td class="${cls(x.bear?.mean)}">${side(x.bear)}</td><td>${pr(x.hit)}</td></tr>`);
+  const s1 = `<h2 class="sec">綜合訊號命中率（${sig?.from ? md(sig.from) + "～" + md(sig.to) : "-"}）</h2><div class="sc">
+    <table class="ft"><thead><tr><th>短線判讀</th><th>n</th><th>隔日漲跌</th><th>隔日上漲</th></tr></thead><tbody>${vrows.join("")}
+    ${base ? `<tr class="mute"><td>全部交易日（對照）</td><td>${base.n}</td><td>${pm(base)}</td><td>-</td></tr>` : ""}</tbody></table>
+    <table class="ft"><thead><tr><th>短線項目</th><th>偏多時隔日</th><th>偏空時隔日</th><th>命中率</th></tr></thead><tbody>${irows.join("") || '<tr><td colspan="4" class="mute">還沒有資料</td></tr>'}</tbody></table>
+    ${fewNote}${fn(`隔日漲跌（平均，下一行是標準誤）＝下一個交易日台指期近月日盤收盤相對當天的漲跌 %，換月那天不算。方向命中＝判偏多隔日漲、判偏空隔日跌。標準誤＝標準差÷√n；平均 ±2 個標準誤仍跨過 0 或對照組，就看不出有預測力。命中率、上漲比例的區間是 95% 信賴區間（Wilson 法，n 小或接近 0%、100% 時比 ±標準誤可靠）；區間跨過 50% 就看不出比丟銅板好。n 少於 ${st.min_n} 標「樣本不足」。綜合訊號的判讀從 ${sig?.from || "-"} 開始存檔，之後每天累積；這是描述性統計，沒有做樣本外驗證，也沒有扣交易成本。`)}</div>`;
+  // 2 跳空與回補
+  const bk = b => b.hi ? `${num(b.lo)}～${num(b.hi)} 點` : `${num(b.lo)} 點以上`;
+  const grows = (g?.buckets || []).map(b => `<tr class="${few(b.all)}"><td>${bk(b)}</td><td>${b.all?.n ?? 0}</td><td>${pr(b.all)}</td><td class="mh">${pr(b.up)}</td><td class="mh">${pr(b.down)}</td></tr>`);
+  const s2 = `<h2 class="sec">跳空與回補（${g?.from ? md(g.from) + "～" + md(g.to) : "-"}，n=${g?.n ?? 0}）</h2><div class="sc">
+    <div class="sr vs"><div><h3>開盤相對前一日收盤</h3><p class="big">${g?.abs_gap ? num(g.abs_gap.mean, 0) + " 點" : "-"}</p><p class="mute">跳空絕對值平均${g?.abs_gap?.se != null ? ` ±${num(g.abs_gap.se, 0)}` : ""}</p></div>
+    <div><h3>開盤相對夜盤收盤</h3><p class="big">${g?.abs_gap_night ? num(g.abs_gap_night.mean, 0) + " 點" : "-"}</p><p class="mute">n=${g?.abs_gap_night?.n ?? 0}${g?.abs_gap_night?.se != null ? `・±${num(g.abs_gap_night.se, 0)}` : ""}</p></div></div>
+    <table class="ft"><thead><tr><th>跳空幅度</th><th>n</th><th>當天回補</th><th class="mh">向上跳空</th><th class="mh">向下跳空</th></tr></thead><tbody>${grows.join("")}</tbody></table>
+    ${fewNote}${fn("跳空＝台指期近月日盤開盤－前一個交易日日盤收盤（換月那天不算）。回補＝當天日盤最高到最低之間有碰到前一日收盤。夜盤收盤是同一個月份契約才比。資料：期交所每日行情，第一次回補約 13 個月，之後每天累積。")}</div>`;
+  // 3 夜盤與美股連動
+  const crow = (k, x) => x ? `<tr class="${few(x)}"><td>${k}</td><td>${x.n}</td><td>${num(x.r, 2)}${sub("±" + num(x.r_se, 2))}</td><td>${num(x.beta, 2)}${sub("±" + num(x.beta_se, 2))}</td></tr>` : `<tr><td>${k}</td><td colspan="3" class="mute">資料不到 5 筆</td></tr>`;
+  const s3 = `<h2 class="sec">夜盤與美股連動</h2><div class="sc"><table class="ft"><thead><tr><th>美股</th><th>n</th><th>相關係數</th><th>beta</th></tr></thead><tbody>${crow("NQ 期貨", nu?.NQ)}${crow("費城半導體", nu?.SOX)}</tbody></table>
+    ${fn("夜盤報酬＝夜盤收盤÷前一個交易日日盤收盤－1；美股報酬＝夜盤那一晚美股收盤對前一天收盤。beta＝美股漲 1% 時夜盤平均漲多少 %。美股收盤取自 Yahoo 圖表介面（公開但非官方）。相關不代表可以拿來交易：美股收盤時夜盤也差不多收了。")}</div>`;
+  // 4 外資留倉成本（推估）
+  const s4 = fc ? `<h2 class="sec">外資台指期留倉成本 <span class="gtag gs">推估</span></h2><div class="sc"><div class="sr vs">
+      <div><h3>推估成本（${md(fc.last.date)}）</h3><p class="big">${num(fc.last.cost)}</p><p class="mute">淨部位 ${sg(fc.last.oi)} 口・結算價 ${num(fc.last.px)}</p>${spark(fc.series.map(x => x.cost))}</div>
+      <div><h3>推估未實現損益</h3><p class="big ${cls(fc.pnl_pts)}">${sg(fc.pnl_pts)} 點</p><p class="mute">${fc.last.oi < 0 ? "空單" : fc.last.oi > 0 ? "多單" : "無部位"}：${fc.last.oi < 0 ? "成本－結算價" : "結算價－成本"}</p></div>
+      <div><h3>起點敏感度</h3><p class="big">${fc.alt_last ? num(fc.alt_last.cost) : "-"}</p><p class="mute">${fc.alt_last ? `改從 ${md(fc.alt_from)} 起算；和上面差 ${num(Math.abs(fc.alt_last.cost - fc.last.cost))} 點，差越多數字越不穩` : "存檔不到 40 天，還不能算"}</p></div></div>
+    ${fn(`推估方法：從 ${fc.from} 起（共 ${fc.n} 天），假設第一天的淨部位都以當天結算價建立；之後淨部位往同方向增加，新增口數用當天結算價加權平均進成本；減少視為平倉、成本不變；多空翻向時成本重設為當天結算價。外資每月轉倉的價差（約百點）沒有調整。這不是外資真實成本，只是用公開的淨未平倉推出來的參考線。`)}</div>` : "";
+  // 5 量價分布（尚未製作）
+  const s5 = `<h2 class="sec">量價分布（POC、價值區、大單比例）</h2><div class="sc">${fn("尚未製作：要用期交所逐筆成交資料，下載格式與檔案大小還沒確認。")}</div>`;
+  return s1 + s2 + s3 + s4 + s5 + `<p class="fn">更新 ${st.generated_at.replace("T", " ").slice(5, 16)}。台指期日 K 存檔 ${st.tx_days} 天（${st.tx_from || "-"}～${st.tx_to || "-"}）。全部是描述性統計，不是預測，也不構成投資建議。</p>`;
+}
+
+const NEW_TABS = { stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1684,7 +1730,7 @@ siteSel.onchange = () => {
 // 圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
 const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const GROUPS = [
-  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["map", "今日交易地圖"], ["pre", "盤前速覽"], ["sig", "綜合訊號"]]],
+  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["map", "今日交易地圖"], ["pre", "盤前速覽"], ["sig", "綜合訊號"], ["stat", "研究統計"]]],
   ["mkt", "大盤", ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), [["mkt", "市場強弱"], ["trend", "趨勢"]]],
   ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"], ["sf", "股票期貨"]]],
   ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
