@@ -2012,7 +2012,11 @@ function compactTables(box) {
   box.querySelectorAll("table").forEach(t => {
     if (t.closest(".lad2") || t.classList.contains("sig2") || t.dataset.cp) return;
     const wrap = t.parentElement, avail = (wrap?.clientWidth || innerWidth) - 2;
-    if (t.scrollWidth <= avail + 1) return;
+    // 表格寬 100%：放得下時 offsetWidth 等於容器寬，放不下才會更寬
+    const over = () => { const cw = (wrap?.clientWidth || innerWidth) + 1; return Math.max(t.offsetWidth, t.scrollWidth) > cw || (wrap && wrap.scrollWidth > cw); };
+    if (!over()) return;
+    // 外資買賣超的兩張表用固定欄寬對齊：手機收合時拿掉，否則收起的欄還佔著寬度
+    if (t.querySelector("colgroup")) { t.querySelector("colgroup").remove(); t.classList.remove("fx"); }
     const hr = t.tHead ? [...t.tHead.rows] : [], head = hr.at(-1);
     const body = [...(t.tBodies[0]?.rows || [])].filter(r => !r.classList.contains("vd") && !r.classList.contains("xd") && r.cells.length > 1);
     if (!head || !body.length) return;
@@ -2033,31 +2037,37 @@ function compactTables(box) {
     t.dataset.cp = "1"; t.classList.add("cp");
     hr.slice(0, -1).forEach(r => r.classList.add("xh"));
     const rowsAll = [head, ...body];
-    const apply = () => rowsAll.forEach(r => [...r.cells].forEach((c, i) => c.classList.toggle("xc", i < n && !keep.includes(i))));
+    // 合計列等有跨欄的列：跨欄數扣掉被收起的欄（原本的跨欄數記在 data-os）
+    const others = [...(t.tFoot?.rows || []), ...[...(t.tBodies[0]?.rows || [])].filter(r => !body.includes(r) && !r.classList.contains("vd"))];
+    others.forEach(r => [...r.cells].forEach(c => c.dataset.os = c.colSpan));
+    const apply = () => {
+      rowsAll.forEach(r => [...r.cells].forEach((c, i) => c.classList.toggle("xc", i < n && !keep.includes(i))));
+      others.forEach(r => { let col = 0; [...r.cells].forEach(c => { if (c.classList.contains("xb")) return; const span = +c.dataset.os, hid = [...Array(span).keys()].filter(k => col + k < n && !keep.includes(col + k)).length; col += span;
+        c.classList.toggle("xc", hid >= span); if (hid < span) c.colSpan = span - hid; }); });
+    };
     apply();
-    // 欄位收起後其他欄會變寬（原本換行的字變成一行）：還是太寬就再從優先順序最後面收一欄，最少留 2 欄
-    while (t.scrollWidth + btnW > avail + 1 && keep.length > 2) { keep.pop(); apply(); }
-    const hide = [...Array(n).keys()].filter(i => !keep.includes(i)), label = i => head.cells[i].textContent.trim();
     const th = document.createElement("th"); th.className = "xb"; th.setAttribute("aria-label", "展開"); head.appendChild(th);
-    body.forEach(r => {
-      const td = document.createElement("td"); td.className = "xb";
+    const btns = body.map(r => { const td = document.createElement("td"); td.className = "xb"; r.appendChild(td); return td; });
+    const obtns = others.map(r => { const td = document.createElement("td"); td.className = "xb"; r.appendChild(td); return td; });
+    // 欄位收起後其他欄會變寬（原本換行的字變成一行）：還是太寬就再從優先順序最後面收一欄，最少留 2 欄
+    while (over() && keep.length > 2) { keep.pop(); apply(); }
+    const hide = [...Array(n).keys()].filter(i => !keep.includes(i)), label = i => head.cells[i].textContent.trim();
+    // 每列的「＋」：列出這一列被收起的欄（合計列也一樣，欄名用它起始的那一欄）
+    const cellsOf = r => { if (body.includes(r)) return hide.map(i => [label(i), r.cells[i]]);
+      let col = 0; return [...r.cells].filter(c => !c.classList.contains("xb")).map(c => { const at = col; col += +c.dataset.os; return [at, c]; })
+        .filter(([, c]) => c.classList.contains("xc") && c.textContent.trim()).map(([at, c]) => [label(at), c]); };
+    [...body.map((r, ri) => [r, btns[ri]]), ...others.map((r, ri) => [r, obtns[ri]])].forEach(([r, td]) => {
+      if (!cellsOf(r).length) return;
       const b = document.createElement("button"); b.type = "button"; b.textContent = "＋"; b.setAttribute("aria-label", "看其餘欄位"); b.setAttribute("aria-expanded", "false");
       b.onclick = e => {
         e.stopPropagation();
         const nx = r.nextElementSibling;
         if (nx?.classList.contains("xd")) { nx.remove(); b.textContent = "＋"; b.setAttribute("aria-expanded", "false"); return; }
         const d = document.createElement("tr"); d.className = "xd";
-        d.innerHTML = `<td colspan="${keep.length + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
+        d.innerHTML = `<td colspan="${keep.length + 1}"><dl>${cellsOf(r).map(([lb, c]) => `<dt>${esc(lb)}</dt><dd class="${c.className.replace("xc", "")}">${c.innerHTML}</dd>`).join("")}</dl></td>`;
         r.after(d); b.textContent = "－"; b.setAttribute("aria-expanded", "true");
       };
-      td.appendChild(b); r.appendChild(td);
-    });
-    // 合計列等跨欄的列：把跨欄數扣掉被收起的欄
-    [...(t.tFoot?.rows || []), ...[...(t.tBodies[0]?.rows || [])].filter(r => !body.includes(r) && !r.classList.contains("xd"))].forEach(r => {
-      let col = 0;
-      [...r.cells].forEach(c => { const span = c.colSpan, hid = hide.filter(i => i >= col && i < col + span).length; col += span;
-        if (hid >= span) c.classList.add("xc"); else if (hid) c.colSpan = span - hid; });
-      const td = document.createElement("td"); td.className = "xb"; r.appendChild(td);
+      td.appendChild(b);
     });
     const note = document.createElement("p"); note.className = "cpn";
     note.textContent = `手機只顯示 ${keep.length} 欄；按每列右邊的 ＋ 看其餘 ${hide.length} 欄：${hide.map(label).join("、")}`;
