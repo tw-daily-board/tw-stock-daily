@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
       "Accept": "application/json"}
@@ -49,6 +50,14 @@ def get(url, tries=3):
     raise RuntimeError(f"{url}: {type(last).__name__}: {last}")
 
 
+def bar_date(t, meta, fallback=None):
+    """Yahoo 日 K 時間戳 → 該市場當地日期。要用交易所時區逐筆換算：meta.gmtoffset 只是「現在」的時差，
+    夏令時間的日 K（期貨時間戳是紐約午夜）用冬令時差換算會跑到前一天，週一就變成週日。"""
+    name = meta.get("exchangeTimezoneName") or fallback
+    tz = ZoneInfo(name) if name else timezone(timedelta(seconds=meta.get("gmtoffset", 0)))
+    return datetime.fromtimestamp(t, tz).strftime("%Y-%m-%d")
+
+
 def yahoo(sym):
     j = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.request.quote(sym)}?range=10d&interval=1d")
     res = ((j.get("chart") or {}).get("result") or [None])[0]
@@ -59,14 +68,13 @@ def yahoo(sym):
     bars = [(t, c) for t, c in zip(ts, closes) if c is not None]
     if len(bars) < 2:
         raise RuntimeError(f"Yahoo {sym} 日 K 不足")
-    tz = timezone(timedelta(seconds=meta.get("gmtoffset", 0)))
     (t1, c1), (_, c0) = bars[-1], bars[-2]
     mt = meta.get("regularMarketTime") or t1
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     # 現在仍在該市場的正規交易時段內＝盤中價（還不是收盤）；期貨幾乎全天交易，一律標成最新成交價
     live = bool(reg) and reg.get("start", 0) <= time.time() < reg.get("end", 0)
     return {"close": c1, "prev": c0, "change": c1 - c0, "pct": (c1 / c0 - 1) * 100 if c0 else None, "live": live,
-            "date": datetime.fromtimestamp(t1, tz).strftime("%Y-%m-%d"),
+            "date": bar_date(t1, meta),
             "time": datetime.fromtimestamp(mt, timezone(timedelta(hours=8))).strftime("%m-%d %H:%M"), "src": "Yahoo"}
 
 
