@@ -53,9 +53,7 @@ if (location.search.includes("selftest")) {
       rows.push(`${k}｜字數 ${txt.length}｜子分頁亮 ${chip ?? "-"}｜警告 ${warn}｜${errs.length > e0 ? "錯誤 " + errs.slice(e0).join("; ") : "無錯誤"}｜${crumb.slice(0, 40)}`);
     }
     const box = document.createElement("pre"); box.id = "selftest"; box.style.cssText = "white-space:pre-wrap;font-size:11px;background:#fff;border:2px solid #000;padding:8px;margin:8px";
-    box.textContent = "自我檢查結果
-" + rows.join("
-"); document.body.prepend(box); scrollTo(0, 0);
+    box.textContent = "自我檢查結果\n" + rows.join("\n"); document.body.prepend(box); scrollTo(0, 0);
   })();
 }
 </script>
