@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>手機寬度檢查</title>
+<style>body{font:12px monospace;margin:8px}iframe{border:1px solid #000;width:390px;height:760px}pre{white-space:pre-wrap}</style>
+<p>iframe 寬 390px，逐頁檢查：頁面層級有沒有元素超出畫面寬（不在可左右捲動的容器內），以及表格收合後還有沒有超出。</p>
+<iframe id="f"></iframe><pre id="out">running…</pre>
+<script>
+const W = +(new URLSearchParams(location.search).get("w") || 390);
+const f = document.getElementById("f"); f.style.width = W + "px";
+const tabs = ["home","map","pre","sig","dt","mkt","trend","macro","stat","fut","opt","ob","sf","cap","stocks","etfs","fi","fi_etf","fh","mgn","sbl","big","ss","val","lt","scr","news","exr","bb","cb","sitemap"];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const scrollable = el => { for (let p = el.parentElement; p; p = p.parentElement) { const cs = getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth) return p; } return null; };
+(async () => {
+  f.src = "index.html#home"; await wait(3500);
+  const rows = [];
+  for (const t of tabs) {
+    const w = f.contentWindow, d = f.contentDocument;
+    w.go(t); await wait(t === "ss" ? 2500 : 1800);
+    const iw = d.documentElement.clientWidth, errs = [];
+    const page = [], inner = [];
+    d.querySelectorAll("body *").forEach(el => {
+      if (!el.getClientRects().length) return;
+      const r = el.getBoundingClientRect(); if (r.width === 0) return;
+      if (r.right > iw + 1 || r.left < -1) {
+        const sc = (function(){ for (let p = el.parentElement; p; p = p.parentElement) { const cs = w.getComputedStyle(p); if (/(auto|scroll|hidden)/.test(cs.overflowX) && p !== d.body && p !== d.documentElement) return p; } return null; })();
+        const name = el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : "");
+        if (!sc) page.push(name + "(" + Math.round(r.right) + ")");
+      }
+    });
+    d.querySelectorAll(".scroll table, .scroll .sc").forEach(el => { if (el.offsetParent && el.scrollWidth > el.clientWidth + 2 && el.tagName === "DIV") inner.push((el.querySelector("table")?.className || "div") + ":" + el.scrollWidth + "/" + el.clientWidth); });
+    const cp = d.querySelectorAll("table.cp").length, sw = d.documentElement.scrollWidth, bw = d.body.scrollWidth;
+    rows.push(`${t}｜頁寬 ${iw} body.scrollWidth ${bw}｜超出畫面 ${page.length ? page.slice(0,6).join(" ") : "無"}｜卡片內仍需左右滑 ${inner.length ? inner.slice(0,4).join(" ") : "無"}｜收合表格 ${cp}`);
+    document.getElementById("out").textContent = rows.join("\n");
+  }
+  document.getElementById("out").textContent = "完成 W=" + W + "\n" + rows.join("\n");
+})();
+</script>
