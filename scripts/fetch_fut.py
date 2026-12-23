@@ -117,6 +117,9 @@ def parse_quotes(d):
             if r["交易時段"] == "一般":
                 q["settle"] = fnum(r["結算價"])
                 q["oi"] = fnum(r["未沖銷契約數"])
+                # 日盤開高低收（今日交易地圖的價位用；同一份 CSV，欄位名稱與 fetch_pre.py 夜盤相同）
+                for k, col in (("open", "開盤價"), ("high", "最高價"), ("low", "最低價"), ("close", "收盤價")):
+                    q[k] = fnum(r.get(col))
                 last, chg = fnum(r["收盤價"]), fnum(r["漲跌價"])
                 if last is not None and chg is not None:
                     q["ref"] = round(last - chg, 4)                      # 前一日結算價
