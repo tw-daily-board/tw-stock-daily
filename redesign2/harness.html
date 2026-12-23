@@ -26,8 +26,9 @@ const scrollable = el => { for (let p = el.parentElement; p; p = p.parentElement
       }
     });
     d.querySelectorAll(".scroll table, .scroll .sc").forEach(el => { if (el.offsetParent && el.scrollWidth > el.clientWidth + 2 && el.tagName === "DIV") inner.push((el.querySelector("table")?.className || "div") + ":" + el.scrollWidth + "/" + el.clientWidth); });
+    const S = d.querySelector(".scroll"); if (S.scrollWidth > S.clientWidth + 1) inner.push("scroll容器 " + S.scrollWidth + "/" + S.clientWidth); const ySc = S.scrollHeight > S.clientHeight + 1 ? `縱向捲軸 ${S.scrollHeight}/${S.clientHeight}` : "";
     const cp = d.querySelectorAll("table.cp").length, sw = d.documentElement.scrollWidth, bw = d.body.scrollWidth;
-    rows.push(`${t}｜頁寬 ${iw} body.scrollWidth ${bw}｜超出畫面 ${page.length ? page.slice(0,6).join(" ") : "無"}｜卡片內仍需左右滑 ${inner.length ? inner.slice(0,4).join(" ") : "無"}｜收合表格 ${cp}`);
+    rows.push(`${t}｜頁寬 ${iw} body.scrollWidth ${bw}｜超出畫面 ${page.length ? page.slice(0,6).join(" ") : "無"}｜卡片內仍需左右滑 ${inner.length ? inner.slice(0,4).join(" ") : "無"}｜收合表格 ${cp}${ySc ? "｜" + ySc : ""}`);
     document.getElementById("out").textContent = rows.join("\n");
   }
   document.getElementById("out").textContent = "完成 W=" + W + "\n" + rows.join("\n");
