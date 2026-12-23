@@ -60,8 +60,8 @@ nav.bot a.on,nav.bot a.on b{color:var(--ink)}nav.bot a.on b{border-bottom:2px so
 .lad .tx.l{right:calc(50% + 32px);text-align:right}.lad .tx.r{left:calc(50% + 32px)}
 .lad .tx b{font:600 13px Inter;display:block}
 .lad .tx.r b{color:var(--accent)}.lad .tx i{font-style:normal;color:var(--ink3);font-size:11px}
-.lad .ref{position:absolute;left:calc(50% - 70px);width:140px;height:2px;background:var(--ink)}
-.lad .refl{position:absolute;left:50%;transform:translate(-50%,-50%);background:var(--ink);color:var(--paper);font:700 14px Inter;padding:3px 10px;z-index:2}
+.lad .ref{position:absolute;left:calc(50% - 26px);width:calc(50% + 26px);height:0;border-top:2px dashed var(--ink)}
+.lad .refl{position:absolute;right:0;transform:translateY(-50%);background:var(--ink);color:var(--paper);font:700 14px Inter;padding:3px 10px;z-index:2}
 .lad .cl{position:absolute;right:calc(50% + 2px);width:4px;background:var(--hl)}
 .side{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);letter-spacing:.1em;margin-top:6px}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--rule)}
@@ -141,7 +141,7 @@ function ladder(H) {
   return `<div class="lad" style="height:${H}px">
    <div class="bd" style="top:${y(R.up2)}px;height:${y(R.dn2) - y(R.up2)}px;background:var(--band2)"></div>
    <div class="bd" style="top:${y(R.up1)}px;height:${y(R.dn1) - y(R.up1)}px;background:var(--band1)"></div><div class="axis"></div>
-   <div class="cl" style="top:${y(37020)}px;height:${y(36460) - y(37020)}px" title="密集區"></div>
+   <div class="cl" style="top:${y(37020)}px;height:${y(36460) - y(37020)}px" title="密集區"></div><div class="tx l" style="top:${y(36760)-8}px;right:calc(50% + 6px);font-size:10px;color:#9a7b00;writing-mode:vertical-rl;letter-spacing:.2em">密集</div>
    ${left.map(l => `<div class="lv l" style="top:${y(l.price)}px"></div>`).join("")}${right.map(l => `<div class="lv r" style="top:${y(l.price)}px"></div>`).join("")}
    ${place(left).map(([l, t]) => `<div class="tx l" style="top:${t}px"><b>${nf(l.price)}</b>${lab(l)} ${d(l)}</div>`).join("")}
    ${place(right).map(([l, t]) => `<div class="tx r" style="top:${t}px"><b>${nf(l.price)}</b>${lab(l)} ${extra(l) ? `<i>${extra(l)}</i>` : ""} ${d(l)}</div>`).join("")}
