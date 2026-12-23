@@ -111,3 +111,5 @@ ol.tp2{list-style:none;margin:0;padding:0;font-size:14px}ol.tp2 li{display:flex;
 td .up::before,td.up::before{content:"▲";font-size:.7em;margin-right:2px}td .down::before,td.down::before{content:"▼";font-size:.7em;margin-right:2px}
 .pvb{background:#fff4d6;color:#5a4300;border-bottom:1px solid #e8cf86;padding:8px 16px;font-size:12px;line-height:1.5}
 td .pl::before,table.sig2 td span::before{content:none!important}
+/* 手機寬表格：欄寬依內容（原本固定 1100px 以上），名稱欄固定在左 */
+@media (max-width:760px){table,table.fx{min-width:0;table-layout:auto}th,td{padding:7px 8px}td.name{max-width:7.5em;overflow:hidden;text-overflow:ellipsis}}
