@@ -3,29 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2457d6">
+<meta name="theme-color" content="#f7f4ee">
 <title>台股盤後速覽</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="bar">
-    <h1>台股盤後速覽</h1>
-    <details class="set">
-      <summary aria-label="設定">⚙ 設定</summary>
-      <div class="setbox">
-        <label>點代號／名稱查個股：<select id="site"></select></label>
-      </div>
-    </details>
+    <h1><a href="#home">台股盤後速覽</a></h1>
+    <div class="acts">
+      <a href="#ss">查個股</a>
+      <a href="#sitemap">網站地圖</a>
+      <details class="set">
+        <summary aria-label="設定">設定</summary>
+        <div class="setbox">
+          <label>點代號／名稱查個股：<select id="site"></select></label>
+        </div>
+      </details>
+    </div>
   </div>
   <p id="meta" class="meta">載入中…</p>
+  <!-- 股票資料沒更新、自動更新失敗或過期：合併成一行，點開看全文；每個分頁都看得到 -->
+  <div id="alerts" hidden></div>
 </header>
 
-<!-- 大類：電腦在上方，手機固定在畫面底部 -->
-<nav id="groups" aria-label="分類"></nav>
-<!-- 子分頁：依大類切換 -->
+<div class="layout">
+<!-- 桌機：左側整棵分類樹 -->
+<aside id="side" aria-label="全部分頁"></aside>
+<div class="mainc">
+<!-- 目前位置＋返回＋這一頁的更新時間 -->
+<nav id="crumb" aria-label="目前位置"></nav>
+<!-- 子分頁：依大類切換（手機） -->
 <nav id="tabs" aria-label="分頁"></nav>
-<nav id="view" aria-label="法人">
+<nav id="view" aria-label="法人" hidden>
   <button data-v="fi" class="on">外資</button>
   <button data-v="it">投信</button>
   <button data-v="dl">自營商</button>
@@ -42,6 +52,10 @@
   </p>
   <p class="foot">資料來源：臺灣證券交易所、證券櫃檯買賣中心、臺灣期貨交易所。全部依固定規則整理，僅供參考，不構成投資建議。</p>
 </main>
+</div>
+</div>
+<!-- 大類：手機固定在畫面底部（桌機改用左側分類樹） -->
+<nav id="groups" aria-label="分類"></nav>
 <script src="app.js"></script>
 </body>
 </html>

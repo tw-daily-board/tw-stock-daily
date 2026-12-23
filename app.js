@@ -1145,14 +1145,14 @@ const TR_CHARTS = [
   { k: "index", t: "加權指數", type: "line", f: v => num(v, 2) },
   { k: "fi", t: "外資現貨買賣超（上市，億元）", type: "bar", f: v => sg(v, 2) + " 億" },
   { k: "fi_oi", t: "外資台指期淨未平倉（口）", type: "line", f: v => sg(v) + " 口", zero: true },
-  { k: ["MTX", "TMF"], t: "散戶多空比（%）", type: "line", names: ["小台", "微台"], colors: ["var(--call)", "var(--put)"], f: v => sg(v, 2) + "%", zero: true },
   { k: "adl", t: "騰落線（上市＋上櫃，漲家數－跌家數累計）", type: "line", f: v => sg(v), sub: r => r.up == null ? "" : `漲 ${num(r.up)}・跌 ${num(r.down)}` },
   { k: "fin_amt", t: "融資餘額（上市＋上櫃，億元）", type: "line", f: v => num(v, 2) + " 億" },
   { k: "pc_oi", t: "選擇權 P/C 比（未平倉，%）", type: "line", f: v => num(v, 2) + "%" },
 ];
 // 台指 VIX 與 20 日歷史波動率：單位都是年化 %，可以共用一條 Y 軸
 const VIX_CHART = { k: ["vix", "hv20"], t: "台指 VIX vs 20 日歷史波動率（年化 %）", type: "line", names: ["VIX", "歷史波動率"], colors: ["var(--call)", "var(--put)"], f: v => num(v, 2) + "%" };
-TR_CHARTS.push(VIX_CHART);
+// 散戶多空比走勢圖放在台指期頁（散戶多空比的表格也在那裡），不在走勢對照重複
+const RETAIL_CHART = { k: ["MTX", "TMF"], t: "散戶多空比走勢（%）", type: "line", names: ["小台", "微台"], colors: ["var(--call)", "var(--put)"], f: v => sg(v, 2) + "%", zero: true };
 function niceTicks(lo, hi) {
   if (lo === hi) { lo -= 1; hi += 1; }
   const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);
@@ -1218,9 +1218,9 @@ function renderTrend() {
   const fmt = (k, v) => v == null ? "-" : k === "date" ? md(v) : ["fi", "fi_oi", "MTX", "TMF", "adl"].includes(k) ? `<span class="${cls(v)}">${sg(v, ["fi", "MTX", "TMF"].includes(k) ? 2 : 0)}</span>` : num(v, ["index", "fin_amt", "pc_oi", "vix", "hv20"].includes(k) ? 2 : 0);
   const tbl = `<details class="tv2"><summary>以表格檢視</summary><div class="sc"><table class="ft"><thead><tr>${cols.map(([, h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>` +
     rows.slice().reverse().map(r => `<tr>${cols.map(([k]) => `<td>${fmt(k, r[k])}</td>`).join("")}</tr>`).join("") + "</tbody></table></div></details>";
-  return `<h2 class="sec">趨勢（近 ${rows.length} 個交易日，至 ${t.date}）</h2><div class="sc opt">
+  return `<h2 class="sec">走勢對照（近 ${rows.length} 個交易日，至 ${t.date}）</h2><div class="sc opt">
     <nav class="optnav">${[20, 60].map(d => btn("data-td", d, `近 ${d} 日`, trState.days === d)).join("")}</nav>
-    <p class="mute">點或滑過任一張圖，所有圖會標出同一天並顯示當天數字。外資買賣超、騰落線與指數放在不同圖、同一條日期軸，方便上下對照。</p>
+    <p class="mute">點或滑過任一張圖，所有圖會標出同一天並顯示當天數字。外資買賣超、騰落線與指數放在不同圖、同一條日期軸，方便上下對照。散戶多空比走勢在「台指期」頁，台指 VIX 走勢在「選擇權支撐壓力」頁。</p>
     <div class="tgrid">${charts}</div>${tbl}
     <p class="fn">資料來源：證交所（加權指數、外資買賣超、融資、漲跌家數）、櫃買中心（上櫃融資、漲跌家數）、期交所（外資台指期淨未平倉＝外資及陸資在臺股期貨的多空未平倉淨額；散戶多空比＝（全市場未平倉－法人多單）與（全市場未平倉－法人空單）之差÷全市場未平倉；P/C 比＝賣權未平倉÷買權未平倉）。騰落線從圖上第一天起累計，只看形狀，不看絕對值。融資餘額約晚上 9 點公布，下午時當天會先空著。</p></div>`;
 }
@@ -1268,7 +1268,7 @@ function renderVol() {
     <p class="fn">台指 VIX：期交所「臺指選擇權波動率指數」，依 CBOE VIX 編製公式，以近月與次近月臺指選擇權價格計算未來 30 天的預期年化波動。數字越高代表市場預期波動越大、通常也越恐慌。歷史波動率由本站用加權指數每日漲跌計算（近 20 日對數報酬標準差 × √252）。點或滑過圖看當天數字。</p></div>`;
 }
 let trResize = null;
-window.addEventListener("resize", () => { clearTimeout(trResize); trResize = setTimeout(() => { if (tab === "trend" || tab === "opt") render(); }, 200); });
+window.addEventListener("resize", () => { clearTimeout(trResize); trResize = setTimeout(() => { if (["trend", "opt", "fut", "home", "map"].includes(tab)) render(); }, 200); });
 
 function bindNew(box) {
   const set = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = () => { fn(b); render(); });
@@ -1295,6 +1295,13 @@ function bindNew(box) {
   if (tab === "trend") bindTrend(box);
 }
 
+function retailChart() {
+  const rows = store.trend && !store.trend.error ? volRows() : null;
+  if (!rows) return "";
+  const W = Math.max(250, Math.min(900, (document.querySelector(".scroll")?.clientWidth || 360) - 28 - 26));
+  return `<h2 class="sec">散戶多空比走勢圖（近 ${rows.length} 個交易日，至 ${rows.at(-1).date}）</h2><div class="sc opt"><div class="tgrid one">${trChart(RETAIL_CHART, rows, W, 0)}</div>
+    <p class="fn">點或滑過圖看當天數字。資料日是股票交易日（data/trend.json），15:15 期貨更新後當天的點要等 17:00 那班才會加上；當天數字看上方表格。</p></div>`;
+}
 function renderFut(f) {
   const ix = f.index, M = isMob(), dd = r => r.close % 1 ? 1 : 0;
   // 手機：漲跌與漲跌幅、OI 與 OI 增減各疊成一格，五欄剛好放得下
@@ -1313,7 +1320,7 @@ function renderFut(f) {
       `<p class="fn">收盤採期交所日最後結算價；成交量為一般＋盤後；OI增減為相較前一交易日${M ? "（括號）；加權指數的成交量欄為成交金額（兆元）" : ""}。</p>`, "m5") +
     ftable("三大法人籌碼變化（口／億元）", M ? ["", "現貨(億)", "台指(口)", "Call(口)", "Put(口)"] : ["", "現貨(金額)", "台指(口數)", "Call(口數)", "Put(口數)", "Call(金額)", "Put(金額)"], inst,
       `<p class="fn">現貨為買賣超金額（億元）；其餘為淨未平倉，括號為較前一交易日${f.prev_date ? `（${f.prev_date}）` : ""}的變化；台指為臺股期貨（不含小台、微台）。${M ? "手機版不顯示選擇權的 Call／Put 金額。" : ""}</p>`, "m5") +
-    renderRetail(f.retail) +
+    renderRetail(f.retail) + retailChart() +
     ftable("十大交易人期權淨部位（口）", M ? ["", "特定人近月", "特定人其他", "非特定近月", "非特定其他"] : ["", "十大(特定人) 近月", "十大(特定人) 其他月", "十大(非特定人) 近月", "十大(非特定人) 其他月", "全市場OI"], large,
       `<p class="fn">淨部位＝十大買方部位－十大賣方部位；特定人＝特定法人，非特定人＝其餘交易人；近月為最近月份契約，其他月含週契約；括號為較前一交易日的變化。${M ? "手機版不顯示全市場 OI。" : ""}</p>`, "m5") + cycleHtml();
 }
@@ -1636,7 +1643,9 @@ function renderStats() {
   return s1 + s2 + s3 + s4 + s5 + `<p class="fn">更新 ${st.generated_at.replace("T", " ").slice(5, 16)}。台指期日 K 存檔 ${st.tx_days} 天（${st.tx_from || "-"}～${st.tx_to || "-"}）。全部是描述性統計，不是預測，也不構成投資建議。</p>`;
 }
 
-const NEW_TABS = { stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
+const NEW_TABS = { stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend(),
+  macro: () => { need("macro", ["macro"]); return ndMacro() + ndMoney(); }, sitemap: () => renderSitemap(),
+  map: () => { const m = need("map", ["map", "home"]), h = renderMap(); return m && !m.error && m.range && m.ref != null ? h.replace('<h2 class="sec">價位地圖</h2>', ladder2(m) + '<h2 class="sec">價位地圖（表格）</h2>') : h; } };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1655,7 +1664,9 @@ function clampTables(box) {
 }
 function render() {
   renderTab();
-  clampTables(document.querySelector(".scroll"));
+  const box = document.querySelector(".scroll");
+  clampTables(box);
+  compactTables(box);
 }
 function renderTab() {
   const box = document.querySelector(".scroll");
@@ -1702,6 +1713,8 @@ function renderTab() {
   }
   if (tab === "fut") {
     box.innerHTML = data.fut ? renderFut(data.fut) : '<div class="empty">期交所資料尚未公布，之後排程會自動補上。</div>';
+    const fr = need("trend", ["fut"]) && volRows();
+    if (data.fut && fr) bindTrend(box, [RETAIL_CHART], fr);
     return;
   }
   if (isFi(tab)) {
@@ -1726,30 +1739,85 @@ siteSel.onchange = () => {
   if (data) render();
 };
 
-// ---- 導覽：7 大類 × 子分頁；網址 #分頁 會記住目前位置（重新整理、分享、返回鍵都可用） ----
-// 圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
+// ---- 導覽：5 大類 × 子分頁；導覽、桌機側欄、網站地圖都由同一份設定（NAV）產生 ----
+// 網址 #分頁 會記住目前位置（重新整理、分享、返回鍵都可用）；圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
+// 分類依交易人使用的時機：今日（開盤前）、市場（盤後大盤與研究）、期權、籌碼、選股（含公司事件）
+// 舊網址 #分頁 全部保留：分頁代號不變，只換所在的類別；新增 #macro（景氣與資金，從趨勢拆出）、#sitemap
 const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const GROUPS = [
-  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["map", "今日交易地圖"], ["pre", "盤前速覽"], ["sig", "綜合訊號"], ["stat", "研究統計"]]],
-  ["mkt", "大盤", ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), [["mkt", "市場強弱"], ["trend", "趨勢"]]],
-  ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"], ["sf", "股票期貨"]]],
-  ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
-  ["pick", "選股", ICON('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), [["val", "營收估值"], ["lt", "長期體質"], ["scr", "籌碼篩選"], ["ss", "個股查詢"]]],
-  ["ev", "事件", ICON('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), [["news", "重大訊息"], ["exr", "除權息"], ["bb", "庫藏股"], ["cb", "可轉債"]]],
-  ["dt", "當沖", ICON('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), [["dt", "當沖觀察"]]],
+const NAV = [
+  { k: "today", t: "今日", q: "開盤前要知道什麼", ic: ICON('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'), subs: [
+    { k: "home", t: "今日重點", d: "一句話摘要、明天 ±1σ 區間、關鍵籌碼在 60 日的位置", b: ["盤後摘要", "預期波動區間", "籌碼與情緒", "綜合判讀", "外資買賣超前 3 名", "夜盤與美股", "今天的事件"], f: "隨各班次更新（07:15、15:15、17:00、21:00）" },
+    { k: "map", t: "交易地圖", d: "價位梯：σ 區間、選擇權壓力支撐、最大痛點、整數關卡排在同一根軸上", b: ["價位梯", "價位地圖（表格）", "基差與近遠月價差", "最大痛點", "未來幾天的總經事件"], f: "15:15 期貨班產生；07:15 補夜盤；17:00、21:00 重算" },
+    { k: "pre", t: "盤前速覽", d: "夜盤、國際市場、匯率、今日結算與除權息、處置股、昨晚重大訊息", b: ["選擇權結算", "今日除權息", "處置中", "暫停先賣後買", "期貨夜盤", "匯率", "夜盤三大法人", "股票期貨夜盤", "期現價差留意", "國際市場與 ADR", "收盤後重大訊息"], f: "07:15" },
+    { k: "sig", t: "綜合訊號", d: "短線與中期各面向的固定規則判讀與門檻", b: ["短線判讀", "中期判讀", "判讀門檻"], f: "17:00 先算一版；21:00 加入融資後定稿" },
+    { k: "dt", t: "當沖觀察", d: "前一日上市櫃當沖比重，供今天盤前參考", b: ["上市當沖", "上櫃當沖"], f: "17:00 起（常在 17:30 後才公布）；21:00 確認" },
+  ] },
+  { k: "market", t: "市場", q: "盤後大盤怎麼了、大環境如何", ic: ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), subs: [
+    { k: "mkt", t: "市場強弱", s: "盤後", d: "指數、漲跌家數、近 10 日量能與騰落、類股資金占比", b: ["加權與櫃買指數", "上市櫃漲跌家數", "近 10 日指數量能騰落", "上市類股漲跌與資金占比"], f: "17:00" },
+    { k: "trend", t: "60 日走勢對照", s: "盤後", d: "指數、外資現貨與期貨、騰落、融資、P/C 同一條日期軸對照", b: ["6 張對照圖", "表格檢視"], f: "17:00；融資在 21:00 補上" },
+    { k: "macro", t: "景氣與資金", s: "背景", d: "景氣對策信號、領先指標、PMI、外銷訂單、M1B、外匯存底（原本在「趨勢」下方）", b: ["景氣指標", "資金面"], f: "每月（每班都會檢查有沒有新的月資料）" },
+    { k: "stat", t: "研究統計", s: "背景", d: "綜合訊號命中率、跳空回補、夜盤與美股連動、外資留倉成本（推估）", b: ["綜合訊號命中率", "跳空與回補", "夜盤與美股連動", "外資台指期留倉成本"], f: "21:00 補日 K 與美股收盤；其他班只重算" },
+  ] },
+  { k: "fo", t: "期權", q: "期貨選擇權籌碼與價位", ic: ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), subs: [
+    { k: "fut", t: "台指期", d: "收盤行情、三大法人、散戶多空比、十大交易人、結算週期法人動向", b: ["收盤行情表", "三大法人籌碼變化", "散戶多空比", "散戶多空比走勢圖", "十大交易人", "結算週期法人動向"], f: "15:15；21:00 再確認" },
+    { k: "opt", t: "選擇權支撐壓力", d: "台指 VIX 與歷史波動率、各到期系列壓力支撐、P/C 比", b: ["波動率", "支撐壓力", "全市場 P/C 比"], f: "15:15；VIX 跟股票資料（17:00）" },
+    { k: "ob", t: "選擇權建倉", d: "三大法人買賣方未平倉與建倉熱區（含推測，已標示）", b: ["法人買賣方未平倉", "建倉熱區與推測"], f: "15:15；21:00 再確認" },
+    { k: "sf", t: "股票期貨", d: "股票期貨成交、未平倉與價差", b: ["股票期貨排行"], f: "17:00" },
+  ] },
+  { k: "chip", t: "籌碼", q: "錢往哪裡去", ic: ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), subs: [
+    { k: "cap", t: "權值股", s: "法人與排行", d: "市值前段個股的漲跌與三大法人", b: ["權值股表（外資／投信／自營／合計切換）"], f: "17:00" },
+    { k: "stocks", t: "熱門個股", s: "法人與排行", d: "成交金額排行與法人買賣", b: ["熱門個股表"], f: "17:00" },
+    { k: "etfs", t: "熱門 ETF", s: "法人與排行", d: "ETF 成交排行與法人買賣", b: ["熱門 ETF 表"], f: "17:00" },
+    { k: "fi", t: "外資買賣超", s: "法人與排行", d: "外資買超、賣超前 20 大個股", b: ["買超前 20", "賣超前 20"], f: "17:00" },
+    { k: "fi_etf", t: "ETF 外資", s: "法人與排行", d: "外資買超、賣超前 20 大 ETF", b: ["買超前 20", "賣超前 20"], f: "17:00" },
+    { k: "fh", t: "外資持股", s: "法人與排行", d: "外資持股比率與變化", b: ["外資持股比率表"], f: "17:00" },
+    { k: "mgn", t: "融資融券", s: "信用與大戶", d: "個股融資融券增減與使用率", b: ["融資融券表"], f: "21:00" },
+    { k: "sbl", t: "借券賣出", s: "信用與大戶", d: "個股借券賣出餘額變化", b: ["借券賣出表"], f: "21:00" },
+    { k: "big", t: "大戶持股", s: "信用與大戶", d: "集保千張大戶持股週變化", b: ["大戶持股表"], f: "每週（集保一週公布一次）" },
+  ] },
+  { k: "pick", t: "選股", q: "找標的、查個股、看公司事件", ic: ICON('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), subs: [
+    { k: "ss", t: "個股查詢", s: "篩選與查詢", d: "輸入代號看單一個股在各分頁的資料", b: ["個股資料卡"], f: "讀各分頁已存的資料" },
+    { k: "val", t: "營收估值", s: "篩選與查詢", d: "營收成長 × 本益比 × 股價落後", b: ["營收估值表"], f: "21:00 確認（櫃買本益比常在 17:30 後）" },
+    { k: "lt", t: "長期體質", s: "篩選與查詢", d: "長期財務體質篩選", b: ["長期體質表"], f: "21:00 確認" },
+    { k: "scr", t: "籌碼篩選", s: "篩選與查詢", d: "依法人、融資、借券條件篩選個股", b: ["籌碼篩選表"], f: "17:00" },
+    { k: "news", t: "重大訊息", s: "公司事件", d: "近 10 天重大訊息，可依日期、類別、熱門股篩選", b: ["重大訊息列表"], f: "每班都更新；休市日早上也會補抓" },
+    { k: "exr", t: "除權息", s: "公司事件", d: "除權除息預告", b: ["除權息預告表"], f: "每班都更新" },
+    { k: "bb", t: "庫藏股", s: "公司事件", d: "庫藏股買回進度", b: ["庫藏股表"], f: "17:00" },
+    { k: "cb", t: "可轉債", s: "公司事件", d: "可轉債轉換價與溢價", b: ["可轉債表"], f: "17:00" },
+  ] },
 ];
+const SITEMAP = { k: "sitemap", t: "網站地圖" };
+// go() 用 GROUPS 判斷分頁存在：由 NAV 產生；網站地圖掛在隱藏的「更多」（從頁首或側欄進入）
+const GROUPS = NAV.map(g => [g.k, g.t, g.ic, g.subs.map(s => [s.k, s.t])]).concat([["more", "更多", "", [["sitemap", "網站地圖"]]]]);
 const groupOf = t => GROUPS.find(g => g[3].some(([k]) => k === t)) || GROUPS[0];
+const subOf = t => NAV.flatMap(g => g.subs.map(s => ({ ...s, g }))).find(s => s.k === t);
 
 function drawNav() {
-  const g = groupOf(tab);
-  document.getElementById("groups").innerHTML = GROUPS.map(([k, t, ic, subs]) =>
-    `<button data-g="${k}" class="${g[0] === k ? "on" : ""}" aria-current="${g[0] === k ? "page" : "false"}">${ic}<span>${t}</span></button>`).join("");
+  const g = groupOf(tab), sub = subOf(tab), G = NAV.find(x => x.k === g[0]);
+  document.getElementById("groups").innerHTML = NAV.map(x =>
+    `<button data-g="${x.k}" class="${g[0] === x.k ? "on" : ""}" aria-current="${g[0] === x.k ? "page" : "false"}">${x.ic}<span>${x.t}</span></button>`).join("");
+  // 子分頁：同一類裡依小標分段
   const tabs = document.getElementById("tabs");
-  tabs.hidden = g[3].length < 2;
-  tabs.innerHTML = g[3].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${t}</button>`).join("");
-  document.querySelectorAll("#groups button").forEach(b => b.onclick = () => go(GROUPS.find(x => x[0] === b.dataset.g)[3][0][0]));
+  let last = null;
+  tabs.innerHTML = G ? G.subs.map(s => { const head = s.s && s.s !== last ? `<span class="tg">${s.s}</span>` : ""; last = s.s; return head + `<button data-t="${s.k}" class="${tab === s.k ? "on" : ""}">${s.t}</button>`; }).join("") : "";
+  tabs.hidden = !G;
+  // 目前位置＋返回
+  document.getElementById("crumb").innerHTML = tab === "sitemap"
+    ? `<button class="bk" data-back>‹ 返回</button><b>網站地圖</b>`
+    : `${tab === "home" ? "" : `<button class="bk" data-back>‹ 返回</button>`}<span>${G.t}</span>${sub.s ? `<span>${sub.s}</span>` : ""}<b>${sub.t}</b><span class="fq">更新：${sub.f}</span>`;
+  // 桌機：左側整棵樹都展開
+  document.getElementById("side").innerHTML = NAV.map(x => `<div class="sg"><p class="sgt">${x.t}<small>${x.q}</small></p>${x.subs.map(s => `<a href="#${s.k}" class="${tab === s.k ? "on" : ""}">${s.t}</a>`).join("")}</div>`).join("") +
+    `<div class="sg"><a href="#sitemap" class="${tab === "sitemap" ? "on" : ""}">網站地圖</a></div>`;
+  document.querySelectorAll("#groups button").forEach(b => b.onclick = () => go(NAV.find(x => x.k === b.dataset.g).subs[0].k));
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => go(b.dataset.t));
+  document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => history.length > 1 ? history.back() : go("home"));
   tabs.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+function renderSitemap() {
+  return `<h2 class="sec">網站地圖</h2><div class="sc opt"><p class="mute">每一頁都能點過去。分類依使用時機：開盤前看「今日」，收盤後看「市場」，期貨選擇權看「期權」，資金流向看「籌碼」，找標的與公司事件看「選股」。</p>
+  ${NAV.map(g => `<section class="smg"><h3>${g.t}<small>${g.q}</small></h3>${g.subs.map(s => `<a class="smi" href="#${s.k}"><span class="smt">${s.t}${s.s ? `<i>${s.s}</i>` : ""}</span><span class="smd">${s.d}</span><span class="smb">${s.b.join("・")}</span><span class="smf">更新：${s.f}</span></a>`).join("")}</section>`).join("")}
+  <p class="fn">更新時間依自動更新的排程整理（台灣時間週一至五 07:15 盤前、15:15 期貨、17:00 股票、21:00 融資借券；15:15 以後每一班都會重抓全部盤後資料，資料來源公布後才會變成新的一天）。「確認」是指那一班會檢查資料是不是當天的，不是就大聲失敗。實際資料日期以頁面上方為準。導覽與這一頁由同一份設定產生，新增分頁只要改一個地方。</p></div>`;
 }
 
 function go(t, push = true) {
@@ -1774,7 +1842,7 @@ document.querySelectorAll("#view button").forEach(b => b.onclick = () => {
   if (data) render();
 });
 
-// ---- 今日重點：12 張卡片，點下去到對應分頁；小走勢圖用 data/trend.json ----
+// 小走勢圖（交易地圖的基差、價差用）；缺值會斷開
 function spark(vals, kind = "line") {
   const v = vals.map(x => x ?? null), n = v.length, ok = v.filter(x => x != null);
   if (ok.length < 2) return "";
@@ -1792,99 +1860,213 @@ function spark(vals, kind = "line") {
   }
   return `<svg class="spk" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
 }
-// 綜合判讀卡片：各面向 × 短線／中期 的小方格（紅＝偏多、綠＝偏空、灰＝中性、空白＝該期間不看這個面向）
-function dimGrid(t) {
-  const names = [...new Set([...t.mid.dims, ...t.short.dims].map(d => d.name))];
-  const order = ["現貨籌碼", "期權籌碼", "市場廣度", "情緒槓桿", "指數位置"];
-  names.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const cell = (term, n) => { const d = term.dims.find(x => x.name === n); return d ? `<i class="${d.lean > 0 ? "u" : d.lean < 0 ? "d" : "n"}" title="${d.lean > 0 ? "偏多" : d.lean < 0 ? "偏空" : "中性"}"></i>` : "<i></i>"; };
-  return `<div class="dg"><span></span><span>短</span><span>中</span>${names.map(n => `<span>${n}</span>${cell(t.short, n)}${cell(t.mid, n)}`).join("")}</div>`;
+// ---- 今日重點：一句話摘要、明天 ±1σ 價位軌、關鍵籌碼在近 60 日的位置（data/trend.json＋latest.json＋map.json）----
+const sg2 = (v, d = 0) => v == null ? "-" : (v > 0 ? "+" : v < 0 ? "−" : "±") + num(Math.abs(v), d);
+const ar2 = v => v > 0 ? "▲" : v < 0 ? "▼" : "";
+// 小走勢圖：缺值（null）斷開並畫虛線，不連成假的急漲急跌（例如結算日沒有近遠月價差）
+function spk2(arr, w = 88, h = 26) {
+  const ok = arr.filter(v => v != null);
+  if (ok.length < 2) return "";
+  const lo = Math.min(...ok), hi = Math.max(...ok), n = arr.length;
+  const X = i => (i / (n - 1)) * (w - 4) + 2, Y = v => h - 3 - ((v - lo) / (hi - lo || 1)) * (h - 6);
+  const segs = []; let cur = [];
+  arr.forEach((v, i) => { if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([X(i), Y(v)]); });
+  if (cur.length) segs.push(cur);
+  const zero = lo < 0 && hi > 0 ? `<line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" class="zl"/>` : "";
+  const gaps = arr.map((v, i) => v == null ? `<line x1="${X(i)}" x2="${X(i)}" y1="2" y2="${h - 2}" class="gap"/>` : "").join("");
+  const li = n - 1;
+  return `<svg class="spk2" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${zero}${gaps}${segs.map(s => s.length > 1
+    ? `<polyline points="${s.map(p => p.map(x => x.toFixed(1)).join(",")).join(" ")}"/>` : `<circle cx="${s[0][0]}" cy="${s[0][1]}" r="1.2"/>`).join("")}` +
+    `${arr[li] != null ? `<circle class="last" cx="${X(li)}" cy="${Y(arr[li])}" r="2.6"/>` : ""}</svg>`;
 }
+// 百分位：近 60 筆（含今天）中小於等於今天的比例
+const rank2 = (s, v) => Math.round(100 * s.filter(x => x <= v).length / s.length);
+// 60 日位置條：點的位置＝百分位（0～100 等距），刻度也只標百分位；數值區間另外寫在下面一行（兩種刻度不混用）
+function strip2(x) {
+  const s = x.all, pct = rank2(s, x.val), prev = s.slice(-5, -1).filter(v => v != null).map(v => rank2(s, v));
+  const hot = pct <= 10 || pct >= 90, f = x.fmt;
+  const chg = x.chg != null ? `<small class="${cls(x.chg)}">${ar2(x.chg)} ${sg2(x.chg, x.chgd ?? f)}${x.chgu ? " " + x.chgu : ""}</small>` : x.note ? `<small class="mute">${x.note}</small>` : "";
+  const v = (x.signed ? sg2(x.val, f) : num(x.val, f)) + (x.unit === "%" ? "%" : x.unit ? `<span class="u"> ${x.unit}</span>` : "");
+  return `<a class="st2 ${hot ? "hot" : ""}" href="#${x.go}"><span class="nm">${x.name}<small>${md(x.date)}</small></span><span class="v ${x.colored ? cls(x.val) : ""}">${v}${chg}</span>
+  <span class="rbar"><i class="rz" style="left:0;width:10%"></i><i class="rz" style="left:90%;width:10%"></i>${prev.map(p => `<i class="rpd" style="left:${p}%"></i>`).join("")}<i class="rdt" style="left:${pct}%"></i></span>
+  <span class="rax"><span>0</span><span>${s.length} 日第 <b>${pct}</b> 百分位${hot ? "・極端" : ""}</span><span>100</span></span>
+  <span class="rrg">${s.length} 日區間 ${num(Math.min(...s), f > 1 ? 1 : f)} ～ ${num(Math.max(...s), f > 1 ? 1 : f)}</span>${spk2(s.slice(-20))}</a>`;
+}
+// 首頁用的 6 個指標。期貨欄位（外資淨 OI、散戶多空比）在 15:15 就更新，可能比 trend.json（股票日）多一天：
+// 這時把今天的期貨值接在序列後面，百分位與日期都用今天的（舊版首頁卡片把 12/23 的值配上 12/22 的百分位）
+function homeItems(tr) {
+  const d = data, f = d.fut, rows = tr.rows.slice(-60), last = rows.at(-1), col = k => rows.map(r => r[k]);
+  const items = [];
+  const futNewer = f && f.date > last.date;
+  const withFut = (k, v) => { const s = col(k).filter(x => x != null); if (futNewer && v != null) s.push(v); return s.slice(-60); };
+  const fx = f?.inst.find(r => r.name === "外資"), mtx = f?.retail?.rows.find(r => r.code === "MTX");
+  if (fx) items.push({ name: "外資台指期淨未平倉", go: "fut", val: fx.fut, chg: fx.fut_d, chgu: "口", unit: "口", fmt: 0, signed: true, date: futNewer ? f.date : last.date, all: withFut("fi_oi", futNewer ? fx.fut : null) });
+  if (mtx?.ratio != null) items.push({ name: "小台散戶多空比", go: "fut", val: mtx.ratio, chg: mtx.ratio_d, chgu: "點", unit: "%", fmt: 2, signed: true, date: futNewer ? f.date : last.date, all: withFut("MTX", futNewer ? mtx.ratio : null) });
+  const fin = col("fin_amt"), fl = [...rows].reverse().find(r => r.fin_amt != null);
+  if (fl) { const i = rows.indexOf(fl), p = rows.slice(0, i).reverse().find(r => r.fin_amt != null);
+    items.push({ name: "融資餘額", go: "mgn", val: fl.fin_amt, chg: p ? fl.fin_amt - p.fin_amt : null, chgd: 2, chgu: "億", unit: "億", fmt: 0, date: fl.date, all: fin.filter(x => x != null) }); }
+  const fi = col("fi");
+  if (last.fi != null) items.push({ name: "外資現貨（上市）", go: "fi", val: last.fi, unit: "億", fmt: 2, signed: true, colored: true, date: last.date, all: fi.filter(x => x != null),
+    note: `20 日累計 ${sg2(fi.slice(-20).reduce((a, x) => a + (x ?? 0), 0), 0)} 億` });
+  if (last.vix != null) items.push({ name: "台指 VIX", go: "opt", val: last.vix, fmt: 2, date: last.date, all: col("vix").filter(x => x != null) });
+  if (last.index != null) items.push({ name: "加權指數", go: "mkt", val: last.index, fmt: 2, date: last.date, all: col("index").filter(x => x != null),
+    chg: last.change != null ? last.change / (last.index - last.change) * 100 : null, chgd: 2, chgu: "%" });
+  return items;
+}
+// 明天的 ±1σ／±2σ 與最近的選擇權價位排在同一條軌上（data/map.json）
+function rail2(mp) {
+  const R = mp.range, lo = R.dn2 - R.sigma_pts * 0.2, hi = R.up2 + R.sigma_pts * 0.2, P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  const opt = mp.levels.filter(l => l.kind === "opt" || l.kind === "pain");
+  const res = opt.filter(l => l.kind === "opt" && l.price > mp.ref).at(-1), sup = opt.find(l => l.kind === "opt" && l.price < mp.ref), pain = opt.find(l => l.kind === "pain");
+  const tag = l => l.kind === "pain" ? "痛點" : l.label.startsWith("壓力") ? "壓力" : "支撐";
+  // 上方標籤：最近的壓力、支撐、痛點（太靠近的併成一個標籤）
+  const lab = [res, sup, pain].filter(Boolean).sort((a, b) => a.price - b.price), groups = [];
+  lab.forEach(l => { const g = groups.at(-1); if (g && l.price - g.at(-1).price < R.sigma_pts * 0.35) g.push(l); else groups.push([l]); });
+  return `<a class="rail2" href="#map" aria-label="交易地圖"><span class="b2" style="left:${P(R.dn2)};width:calc(${P(R.up2)} - ${P(R.dn2)})"></span><span class="b1" style="left:${P(R.dn1)};width:calc(${P(R.up1)} - ${P(R.dn1)})"></span>
+  ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<span class="tk" style="left:${P(v)}"></span><span class="rlb rbot" style="left:${P(v)}">${t}</span>`).join("")}
+  ${lab.map(l => `<span class="tk o" style="left:${P(l.price)}"></span>`).join("")}
+  ${groups.map(g => `<span class="rlb rtop" style="left:${P(g.reduce((a, l) => a + l.price, 0) / g.length)}">${g.map(l => `${tag(l)} ${num(l.price)}`).join("・")}</span>`).join("")}
+  <span class="now" style="left:${P(mp.ref)}"></span><span class="nowl" style="left:${P(mp.ref)}">${num(mp.ref)}</span></a>`;
+}
+const pill2 = lean => lean == null ? `<span class="mute">—</span>` : lean > 0 ? `<span class="pl up">▲ 多</span>` : lean < 0 ? `<span class="pl down">▼ 空</span>` : `<span class="pl mid">● 中</span>`;
 function renderHome() {
-  const d = data, mb = d.market_breadth, f = d.fut, s = d.signals;
-  // 首頁只讀 events_brief（幾 KB），不載入整份 events.json（壓縮後約 390 KB）
-  const tr = need("trend", ["home"]), ev = need("events_brief", ["home"]), pre = need("pre", ["home", "pre"]);
-  const rows = tr && !tr.error && tr.rows.at(-1)?.date === d.date ? tr.rows.slice(-20) : null;
-  const col = k => rows ? rows.map(r => r[k]) : [];
-  const card = (to, title, body, sub = "", sp = "") => `<button class="hc" data-go="${to}"><h3>${title}</h3>${body}${sub ? `<p class="mute">${sub}</p>` : ""}${sp}<span class="more">看詳細 ›</span></button>`;
-  const big = (v, cl = "") => `<p class="big ${cl}">${v}</p>`;
-  const item = (name, term = "short") => (s?.items || []).find(i => i.term === term && i.name.startsWith(name));
-  const cards = [];
-  // 1 綜合判讀
-  if (s?.terms) {
-    const t = s.terms;
-    cards.push(card("sig", "綜合判讀", `<p class="vd2"><span>短線</span><b class="${vcls(t.short.verdict)}">${t.short.verdict}</b></p><p class="vd2"><span>中期</span><b class="${vcls(t.mid.verdict)}">${t.mid.verdict}</b></p>` + dimGrid(t),
-      ""));
-  } else cards.push(card("sig", "綜合判讀", big("-"), "綜合分析尚未產生"));
-  // 今日交易地圖摘要：參考價、±1σ、最近的上下價位
-  const mp = need("map", ["map", "home"]);
-  if (mp && !mp.error && mp.ref != null) {
-    const above = mp.levels.filter(x => x.price > mp.ref && x.kind !== "sigma").at(-1), below = mp.levels.find(x => x.price < mp.ref && x.kind !== "sigma");
-    const nextEv = mp.calendar?.events?.find(e => e.impact === "高" && new Date(e.at) > Date.now());
-    cards.push(card("map", "今日交易地圖", big(num(mp.ref)) +
-      `<ul class="evl"><li><span>±1σ</span><b>${mp.range ? num(mp.range.dn1) + "～" + num(mp.range.up1) : "-"}</b></li>` +
-      `<li><span>上方</span><b>${above ? num(above.price) : "-"}</b></li><li><span>下方</span><b>${below ? num(below.price) : "-"}</b></li>` +
-      `<li><span>下個高重要度事件</span><b>${nextEv ? nextEv.at.slice(5, 16).replace("T", " ") : "-"}</b></li></ul>`,
-      `${esc(mp.ref_label)}`));
+  const d = data, f = d.fut, s = d.signals;
+  const tr = need("trend", ["home"]), ev = need("events_brief", ["home"]), pre = need("pre", ["home", "pre"]), mp = need("map", ["map", "home"]);
+  const okMap = mp && !mp.error && mp.ref != null && mp.range;
+  const items = tr && !tr.error && tr.rows?.length ? homeItems(tr) : null;
+  // 一句話摘要：全部由固定規則組成
+  const t = s?.terms, fx = f?.inst.find(r => r.name === "外資"), fin = items?.find(x => x.name === "融資餘額");
+  const verdict = t ? (t.short.verdict === t.mid.verdict ? `短線與中期判讀都是${t.short.verdict}` : `短線判讀${t.short.verdict}、中期判讀${t.mid.verdict}`) : "";
+  const fxs = fx && fx.fut_d ? `外資台指期淨${fx.fut < 0 ? "空" : "多"}單${(fx.fut < 0) === (fx.fut_d < 0) ? "增加" : "減少"} ${num(Math.abs(fx.fut_d))} 口` : "";
+  const finP = fin ? rank2(fin.all, fin.val) : null, fins = finP == null ? "" : `融資餘額在近 ${fin.all.length} 日的第 ${finP} 百分位${finP <= 20 ? "（低檔）" : finP >= 80 ? "（高檔）" : ""}`;
+  const deck = [verdict, fxs, fins].filter(Boolean).join("；");
+  const lead = okMap ? `台指期收 <em>${num(mp.ref)}</em>，預估明天一個標準差落在 ${num(mp.range.dn1)} 到 ${num(mp.range.up1)}。`
+    : f ? `台指期收 <em>${num(f.index?.close ?? f.market?.[0]?.close)}</em>。` : `加權指數 <em>${num(d.market_breadth?.twse.index, 2)}</em>。`;
+  const lede = `<div class="lede"><p class="kick">盤後摘要・依固定規則組句・股票 ${md(d.date)}${f ? `・期貨 ${md(f.date)}` : ""}</p><h1 class="lead">${lead}</h1>
+    ${deck ? `<p class="deck">${deck}。</p>` : ""}<p class="how">這段文字由固定規則把當天數字組成句子，不是預測，也不構成投資建議。</p>
+    ${okMap ? rail2(mp) + `<p class="side2"><span>灰帶：±1σ／±2σ（台指 VIX ${num(mp.range.vix, 2)} 換算）</span><span>藍：選擇權價位・點進去看交易地圖</span></p>` : ""}</div>`;
+  const strips = items ? `<div class="sts">${items.map(strip2).join("")}</div><p class="fn">位置條：點＝今天在近 60 個交易日的百分位（等距 0～100），淡點＝前 4 天；兩端深色是前後 10%。數值區間寫在條下方，右邊小圖是近 20 日。</p>`
+    : `<div class="empty">${tr?.error ? "趨勢資料尚未產生" : "載入中…"}</div>`;
+  const names = ["現貨籌碼", "期權籌碼", "市場廣度", "情緒槓桿", "指數位置"];
+  const lean = (term, n) => t?.[term].dims.find(x => x.name === n)?.lean;
+  const sig = t ? `<table class="sig2"><thead><tr><th>面向</th><th>短線</th><th>中期</th></tr></thead><tbody>${names.filter(n => lean("short", n) != null || lean("mid", n) != null)
+    .map(n => `<tr><td>${n}</td><td>${pill2(lean("short", n))}</td><td>${pill2(lean("mid", n))}</td></tr>`).join("")}</tbody></table>` : `<p class="mute">綜合分析尚未產生</p>`;
+  const top = (rs, c) => rs.slice(0, 3).map(r => `<li><span>${esc(r.name)}</span><span class="${cls(r.fi_today)}">${sg2(r.fi_today)}</span></li>`).join("") || `<li class="mute">無</li>`;
+  const fiTop = `<div class="two2"><ol class="tp2">${top(d.fi_buy)}</ol><ol class="tp2">${top(d.fi_sell)}</ol></div>`;
+  let night = "";
+  if (pre && !pre.error) {
+    const n = pre.night?.find(x => x.code === "TX"), w = (pre.world?.markets || []).filter(x => ["^GSPC", "^IXIC", "^SOX", "TSM"].includes(x.sym));
+    night = pre.date === twToday() && n
+      ? `<ol class="tp2"><li><span>台指期夜盤</span><span><b>${num(n.close)}</b> <span class="${cls(n.change)}">${ar2(n.change)} ${num(Math.abs(n.change))}（${sg(n.pct, 2)}%）</span></span></li>${w.map(x => `<li><span>${esc(x.name)}</span><span class="${cls(x.pct)}">${ar2(x.pct)} ${sg2(x.pct, 2)}%</span></li>`).join("")}</ol>`
+      : `<p class="mute">目前是 ${md(pre.date)} 的盤前資料；交易日早上 07:15 更新</p>`;
   }
-  // 2 加權指數、3 漲跌家數
-  if (mb) {
-    const x = mb.twse, pct = x.change / (x.index - x.change) * 100, ma = item("加權指數 vs 20 日均線", "mid");
-    cards.push(card("trend", "加權指數", big(num(x.index, 2)) + `<p class="chg ${cls(x.change)}">${sg(x.change, 2)}（${sg(pct, 2)}%）</p>`,
-      `成交 ${num(x.value, 0)} 億${ma ? `・20 日均線${ma.bias > 0 ? "之上" : "之下"} ${ma.value}` : ""}`, spark(col("index"))));
-    const t = mb.trend[mb.trend.length - 1];
-    cards.push(card("mkt", "漲跌家數（上市＋上櫃）", `<p class="bd"><span class="up">上漲 ${num(t.up)}</span><span class="down">下跌 ${num(t.down)}</span></p>` +
-      `<div class="ratio"><i class="u" style="width:${t.up / (t.up + t.down) * 100}%"></i><i class="d" style="width:${t.down / (t.up + t.down) * 100}%"></i></div>`,
-      `騰落 ${sg(t.net)}・近 10 日累計 ${sg(t.adl)}`));
-  }
-  // 4 外資現貨
-  const fi = item("外資現貨"), fi20 = item("外資現貨 20 日累計", "mid");
-  if (fi) cards.push(card("fi", "外資現貨（上市）", big(fi.value, fi.value.startsWith("-") ? "down" : "up"), fi20 ? `20 日累計 ${fi20.value}` : fi.detail, spark(col("fi"), "bar")));
-  // 5 外資台指期、6 散戶多空比
-  if (f) {
-    const x = f.inst.find(r => r.name === "外資");
-    cards.push(card("fut", "外資台指期淨未平倉", big(sg(x.fut) + " 口", cls(x.fut)), `較前日 ${sg(x.fut_d)} 口・資料 ${f.date}`, spark(col("fi_oi"))));
-    const r = f.retail?.rows.find(z => z.code === "MTX"), m = item("小台散戶多空比 60 日位置", "mid");
-    if (r) cards.push(card("fut", "小台散戶多空比", big(sg(r.ratio, 2) + "%", cls(r.ratio)),
-      `較前日 ${sg(r.ratio_d, 2)} 個百分點${m ? "・" + m.detail.split("，")[1].split("；")[0].replace("目前在", "60 日") : ""}`, spark(col("MTX"))));
-  }
-  // 7 融資餘額
-  const fin = item("融資餘額（上市＋上櫃）"), finm = item("融資餘額 60 日位置", "mid");
-  cards.push(card("trend", "融資餘額（上市＋上櫃）", fin ? big(fin.value, cls(parseFloat(fin.value))) : big("-"),
-    fin ? `${fin.detail.split("；")[0]}${finm ? "・" + finm.detail.split("，")[1].split("；")[0].replace("目前在", "60 日").replace("目前在", "60 日") : ""}` : "約晚上 9 點公布", spark(col("fin_amt"))));
-  // 8 借券賣出
-  const sb = s?.sbl;
-  cards.push(card("sbl", "借券賣出餘額（全市場）", sb ? big(sg(sb.chg) + " 張", cls(sb.chg)) : big("-"),
-    sb ? `餘額 ${num(sb.bal)} 張（${sg(sb.pct, 2)}%）${sb.top.length ? "・增加最多：" + sb.top.map(x => x.name).join("、") : ""}` : "約晚上 9 點後公布"));
-  // 9 選擇權結算
-  // 系列已依到期日排序且只留資料日之後到期的；到期日已過卻還沒新資料＝遇休市延後結算
+  let evs = `<p class="mute">${ev?.error ? "尚未產生" : "載入中…"}</p>`;
   const o = f?.opt?.series?.[0], late = o && o.exp < twToday();
-  if (o) cards.push(card("opt", late ? `最近結算 ${o.label}（延後至下一個交易日）` : `最近結算 ${o.label}`,
-    `<ul class="evl srl"><li><span>壓力</span><b>${o.resist[0] ? num(o.resist[0].strike) : "-"}</b></li>${o.resist.slice(1).map(x => `<li class="s2"><span></span><b>${num(x.strike)}</b></li>`).join("")}` +
-    `<li><span>支撐</span><b>${o.support[0] ? num(o.support[0].strike) : "-"}</b></li>${o.support.slice(1).map(x => `<li class="s2"><span></span><b>${num(x.strike)}</b></li>`).join("")}</ul>`,
-    `加權 ${num(f.opt.ref, 0)}・此系列 P/C ${o.pc == null ? "-" : num(o.pc, 1) + "%"}`));
-  // 10 外資買賣超前 3
-  const top3 = (rs, t) => rs.slice(0, 3).map(r => `<li><span>${r.name}</span><b class="${cls(r.fi_today)}">${sg(r.fi_today)}</b></li>`).join("") || `<li class="mute">${t}</li>`;
-  cards.push(card("fi", "外資買賣超前 3 名（張）",
-    `<p class="t3h">買超</p><ol class="t3">${top3(d.fi_buy, "無")}</ol><p class="t3h">賣超</p><ol class="t3">${top3(d.fi_sell, "無")}</ol>`));
-  // 11 今日事件
   if (ev && !ev.error) {
-    const today = twToday(), hot = hotCodes();
-    const nd = ev.news_date, nToday = ev.news_codes, nHot = nToday.filter(c => hot.has(c)).length;
+    const today = twToday(), hot = hotCodes(), nd = ev.news_date, nHot = ev.news_codes.filter(c => hot.has(c)).length;
     const nextEx = ev.exright.find(x => x.d > today)?.d, exN = nextEx ? ev.exright.filter(x => x.d === nextEx).length : 0;
-    cards.push(card("news", "今日事件", `<ul class="evl"><li><span>重大訊息 ${nd ? (nd === today ? "今天" : md(nd)) : ""}</span><b>${nToday.length} 則</b></li><li><span>其中熱門股</span><b>${nHot} 則</b></li>` +
-      `<li><span>下次除權息${nextEx ? " " + md(nextEx) : ""}</span><b>${exN} 檔</b></li>${o ? `<li><span>下次結算</span><b>${late ? "延後・" : ""}${o.label.split("（")[0]}</b></li>` : ""}</ul>`));
-  } else cards.push(card("news", "今日事件", big(ev?.error ? "-" : "…"), ev?.error ? "尚未產生" : "載入中"));
-  // 12 盤前夜盤
-  if (pre && !pre.error && pre.date === twToday()) {
-    const n = pre.night.find(x => x.code === "TX");
-    cards.push(card("pre", "盤前：台指期夜盤", big(num(n.close), cls(n.change)) + `<p class="chg ${cls(n.change)}">${sg(n.change)}（${sg(n.pct, 2)}%）</p>`,
-      `更新 ${pre.updated_at.slice(11, 16)}・美元/台幣 ${num(pre.fx[0].values.at(-1), 3)}`));
-  } else {
-    cards.push(card("pre", "盤前：台指期夜盤", big("-"), pre && !pre.error ? `目前是 ${md(pre.date)} 的盤前資料；交易日早上 07:15 更新` : "交易日早上 07:15 更新"));
+    const nextHi = okMap ? mp.calendar?.events?.find(e => e.impact === "高" && new Date(e.at) > Date.now()) : null;
+    evs = `<ol class="tp2"><li><span>重大訊息${nd ? `（${nd === today ? "今天" : md(nd)}）` : ""}</span><span>${ev.news_codes.length} 則・熱門股 ${nHot} 則</span></li>
+      <li><span>下次除權息</span><span>${nextEx ? `${md(nextEx)} ${exN} 檔` : "-"}</span></li>${o ? `<li><span>下次結算</span><span>${late ? "延後・" : ""}${esc(o.label.split("（")[0])}</span></li>` : ""}
+      ${nextHi ? `<li><span>下個高重要度事件</span><span>${esc(nextHi.at.slice(5, 16).replace("T", " "))}</span></li>` : ""}</ol>`;
   }
-  return `<h2 class="sec">今日重點（股票 ${d.date}${f ? `・期貨 ${f.date}` : ""}）</h2><div class="sc opt"><div class="home">${cards.join("")}</div>
-    <p class="fn">點卡片看詳細資料。小走勢圖為近 20 個交易日。綜合判讀依固定規則統計各面向訊號，不是預測，也不構成投資建議。</p></div>`;
+  const sb = s?.sbl;
+  const sbl = sb ? `<ol class="tp2"><li><span>全市場餘額變化</span><span class="${cls(sb.chg)}">${sg2(sb.chg)} 張</span></li>${sb.top.length ? `<li><span>增加最多</span><span>${sb.top.map(x => esc(x.name)).join("、")}</span></li>` : ""}</ol>` : `<p class="mute">約晚上 9 點後公布</p>`;
+  const hh = (t, sub, to, lk) => `<h2 class="hh">${t}${sub ? `<small>${sub}</small>` : ""}${to ? `<a href="#${to}">${lk} ›</a>` : ""}</h2>`;
+  return `<div class="h2w">${lede}
+  <div>${hh("籌碼與情緒", "點一列看細節")}${strips}</div>
+  <div>${hh("綜合判讀", "", "sig", "看門檻")}${sig}
+  ${hh("外資買賣超前 3 名", `張・${md(d.date)}`, "fi", "全部")}${fiTop}
+  ${pre && !pre.error ? hh("夜盤與美股", pre.updated_at ? pre.updated_at.slice(5, 16).replace("T", " ").replace("-", "/") : "", "pre", "盤前速覽") + night : ""}
+  ${hh("今天的事件", "", "news", "重大訊息")}${evs}
+  ${hh("借券賣出", sb ? md(sb.date) : "", "sbl", "全部")}${sbl}</div></div>`;
+}
+// 交易地圖：價位梯放在原本內容的最上面，原本的價位表留作精確數字
+function ladder2(M) {
+  const R = M.range, H = 540, lo = R.dn2 - R.sigma_pts * 0.2, hi = R.up2 + R.sigma_pts * 0.2, y = v => (hi - v) / (hi - lo) * H;
+  const L = M.levels.filter(l => l.price >= lo && l.price <= hi), left = L.filter(l => ["sigma", "round"].includes(l.kind)), right = L.filter(l => ["opt", "pain"].includes(l.kind));
+  const place = arr => { let last = -99; return arr.slice().sort((a, b) => b.price - a.price).map(l => { const t = Math.max(y(l.price) - 9, last + 30); last = t; return [l, t]; }); };
+  const lab = l => l.label.replace(/（.*/, "").replace("整數關卡", "整數").replace(/^壓力/, "壓力 ").replace(/^支撐/, "支撐 ").replace("最大痛點", "痛點");
+  const ex = l => (l.label.match(/（(.*)）/) || [, ""])[1];
+  const dd = l => `<i>${sg2(l.price - M.ref)}</i>`;
+  const cl = L.filter(l => l.cluster).map(l => l.price);
+  const h = Math.max(H, ...place(left).concat(place(right)).map(([, t]) => t + 34));
+  return `<h2 class="sec">價位梯</h2><div class="sc opt"><div class="lad2" style="height:${h}px">
+   <span class="rbd" style="top:${y(R.up2)}px;height:${y(R.dn2) - y(R.up2)}px;opacity:.55"></span><span class="rbd" style="top:${y(R.up1)}px;height:${y(R.dn1) - y(R.up1)}px"></span><span class="rax"></span>
+   ${cl.map(p => `<span class="rcl" style="top:${y(p) - 6}px"></span>`).join("")}
+   ${left.map(l => `<span class="lv l" style="top:${y(l.price)}px"></span>`).join("")}${right.map(l => `<span class="lv r" style="top:${y(l.price)}px"></span>`).join("")}
+   ${place(left).map(([l, t]) => `<span class="tx l" style="top:${t}px"><b>${num(l.price)}</b>${lab(l)} ${dd(l)}</span>`).join("")}
+   ${place(right).map(([l, t]) => `<span class="tx r" style="top:${t}px"><b>${num(l.price)}</b>${lab(l)} ${ex(l) ? `<i>${esc(ex(l))}</i>` : ""} ${dd(l)}</span>`).join("")}
+   <span class="rref" style="top:${y(M.ref)}px"></span><span class="rrefl" style="top:${y(M.ref)}px">${num(M.ref)}</span></div>
+   <p class="side2"><span>← σ 區間・整數關卡（黃＝60 點內有不同種類價位）</span><span>選擇權壓力支撐・痛點 →</span></p></div>`;
+}
+
+// ---- 手機寬表格：只顯示放得下的關鍵欄，其餘欄位按該列的「＋」展開；表格上方寫明收起了哪些欄 ----
+// 保留順序：排名／名稱欄、目前排序的欄，接著由左到右放到滿為止。表頭有跨欄的列（例如「外資及陸資（張）」）手機上隱藏。
+function compactTables(box) {
+  if (!isMob()) return;
+  box.querySelectorAll("table").forEach(t => {
+    if (t.closest(".lad2") || t.classList.contains("sig2") || t.dataset.cp) return;
+    const wrap = t.parentElement, avail = (wrap?.clientWidth || innerWidth) - 2;
+    if (t.scrollWidth <= avail + 1) return;
+    const hr = t.tHead ? [...t.tHead.rows] : [], head = hr.at(-1);
+    const body = [...(t.tBodies[0]?.rows || [])].filter(r => !r.classList.contains("vd") && !r.classList.contains("xd") && r.cells.length > 1);
+    if (!head || !body.length) return;
+    const n = head.cells.length;
+    if (n < 3 || [...head.cells].some(c => c.colSpan > 1) || body.some(r => r.cells.length !== n || [...r.cells].some(c => c.colSpan > 1))) return;
+    const w = [...head.cells].map((c, i) => Math.max(c.offsetWidth, ...body.slice(0, 20).map(r => r.cells[i].offsetWidth)));
+    const ni = [...body[0].cells].findIndex(c => c.classList.contains("name"));
+    const si = [...head.cells].findIndex(c => c.classList.contains("asc") || c.classList.contains("desc"));
+    const keep = new Set(), btnW = 34;
+    let used = btnW;
+    const add = i => { if (i >= 0 && i < n && !keep.has(i) && (used + w[i] <= avail || keep.size < 2)) { keep.add(i); used += w[i]; } };
+    if (ni >= 0) { for (let i = 0; i < ni; i++) if (w[i] < 48) add(i); add(ni); } else add(0);
+    add(si);
+    for (let i = 0; i < n; i++) add(i);
+    const hide = [...Array(n).keys()].filter(i => !keep.has(i));
+    if (!hide.length) return;
+    t.dataset.cp = "1"; t.classList.add("cp");
+    const label = i => head.cells[i].textContent.trim();
+    hr.slice(0, -1).forEach(r => r.classList.add("xh"));
+    [head, ...body].forEach(r => hide.forEach(i => r.cells[i].classList.add("xc")));
+    const th = document.createElement("th"); th.className = "xb"; th.setAttribute("aria-label", "展開"); head.appendChild(th);
+    body.forEach(r => {
+      const td = document.createElement("td"); td.className = "xb";
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "＋"; b.setAttribute("aria-label", "看其餘欄位"); b.setAttribute("aria-expanded", "false");
+      b.onclick = e => {
+        e.stopPropagation();
+        const nx = r.nextElementSibling;
+        if (nx?.classList.contains("xd")) { nx.remove(); b.textContent = "＋"; b.setAttribute("aria-expanded", "false"); return; }
+        const d = document.createElement("tr"); d.className = "xd";
+        d.innerHTML = `<td colspan="${keep.size + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
+        r.after(d); b.textContent = "－"; b.setAttribute("aria-expanded", "true");
+      };
+      td.appendChild(b); r.appendChild(td);
+    });
+    // 合計列等跨欄的列：把跨欄數扣掉被收起的欄
+    [...(t.tFoot?.rows || []), ...[...(t.tBodies[0]?.rows || [])].filter(r => !body.includes(r) && !r.classList.contains("xd"))].forEach(r => {
+      let col = 0;
+      [...r.cells].forEach(c => { const span = c.colSpan, hid = hide.filter(i => i >= col && i < col + span).length; col += span;
+        if (hid >= span) c.classList.add("xc"); else if (hid) c.colSpan = span - hid; });
+      const td = document.createElement("td"); td.className = "xb"; r.appendChild(td);
+    });
+    const note = document.createElement("p"); note.className = "cpn";
+    note.textContent = `手機只顯示 ${keep.size} 欄；按每列右邊的 ＋ 看其餘 ${hide.length} 欄：${hide.map(label).join("、")}`;
+    (t.closest(".sc") || t).before(note);
+  });
+}
+
+// ---- 警告：股票資料沒更新、自動更新失敗或太久沒跑，合併成一行（可展開看全文），每個分頁都在頁首 ----
+let stockMsg = "", healthMsgs = [];
+function drawAlerts() {
+  const el = document.getElementById("alerts");
+  if (!el) return;
+  const all = [...healthMsgs, ...(stockMsg ? [stockMsg] : [])];
+  if (!all.length) { el.hidden = true; el.innerHTML = ""; return; }
+  const open = el.querySelector("details")?.open;
+  const short = all.map(m => m.short).join("・");
+  el.hidden = false;
+  el.innerHTML = `<details class="alert ${all.some(m => m.lv === "err") ? "err" : "info"}"${open ? " open" : ""}><summary><b>⚠</b><span>${short}</span><i>${all.length > 1 || all.some(m => m.long !== m.short) ? "詳情" : ""}</i></summary>${all.map(m => `<p>${m.long}</p>`).join("")}</details>`;
 }
 
 tab = location.hash.slice(1) || "home";
@@ -1894,13 +2076,12 @@ drawNav();
 let health = null;
 const HEALTH_MAX_HOURS = 12;   // 兩班排程最長間隔約 10～11 小時（21:00 → 隔天 07:15），同 scripts/check_fresh.py
 function showHealth() {
-  const el = document.getElementById("health");
-  if (!el || !health) return;
+  if (!health) return;
   const at = new Date(health.at), hours = (Date.now() - at) / 3600e3, when = health.at.replace("T", " ").slice(5, 16);
-  const msgs = [];
-  if (hours > HEALTH_MAX_HOURS) msgs.push(`自動更新已 ${Math.floor(hours)} 小時沒有執行（最後一次 ${when}），以下資料可能過期`);
-  else if (health.ok === false) msgs.push(`最近一次自動更新（${when}）失敗：${esc((health.error || "").replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}`);
-  el.innerHTML = msgs.map(m => `<br><span class="behind">⚠ ${m}</span>`).join("");
+  healthMsgs = [];
+  if (hours > HEALTH_MAX_HOURS) healthMsgs.push({ lv: "err", short: `已 ${Math.floor(hours)} 小時沒自動更新`, long: `自動更新已 ${Math.floor(hours)} 小時沒有執行（最後一次 ${when}），以下資料可能過期` });
+  else if (health.ok === false) healthMsgs.push({ lv: "err", short: `${when.slice(6)} 自動更新失敗`, long: `最近一次自動更新（${when}）失敗：${esc((health.error || "").replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}` });
+  drawAlerts();
 }
 fetch("data/status.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : null)
@@ -1920,11 +2101,11 @@ fetch("data/latest.json", { cache: "no-cache" })
     const short = `股票 ${md(j.date)}${j.fut ? `・期貨 ${md(j.fut.date)}` : ""}・更新 ${md(last.slice(0, 10))} ${last.slice(11, 16)}`;
     // 股票資料沒更新：分清楚「尚未公布」與「抓取失敗」（後者舊版也顯示成尚未公布）
     const ss = j.stock_status;
-    const stockMsg = ss?.state === "error"
-      ? `股票資料抓取失敗（${hm(ss.at).slice(5)}），目前顯示 ${j.date}；下一班排程會再抓`
-      : behind ? `股票盤後資料尚未公布，目前顯示前一交易日（${j.date}）；期貨已更新至 ${j.fut.date}` : "";
-    document.getElementById("meta").innerHTML = `<span class="mfull">${meta}</span><span class="mshort">${short}</span>` +
-      (stockMsg ? `<br><span class="behind">${stockMsg}</span>` : "") + `<span id="health"></span>`;
+    stockMsg = ss?.state === "error"
+      ? { lv: "err", short: `股票資料抓取失敗，顯示 ${md(j.date)}`, long: `股票資料抓取失敗（${hm(ss.at).slice(5)}），目前顯示 ${j.date}；下一班排程會再抓` }
+      : behind ? { lv: "info", short: `股票資料是 ${md(j.date)}（尚未公布）`, long: `股票盤後資料尚未公布，目前顯示前一交易日（${j.date}）；期貨已更新至 ${j.fut.date}` } : "";
+    document.getElementById("meta").innerHTML = `<span class="mfull">${meta}</span><span class="mshort">${short}</span>`;
+    drawAlerts();
     showHealth();
     go(location.hash.slice(1) || "home", false);
   })
