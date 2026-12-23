@@ -1714,7 +1714,8 @@ const NEW_TABS = { stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign,
 NEW_TABS.trend = () => renderTrend();
 NEW_TABS.macro = () => { need("macro", ["macro"]); return `<h2 class="sec">景氣與資金</h2>` + ndMacro() + ndMoney(); };
 NEW_TABS.sitemap = renderSitemap;
-{ const om = renderMap; NEW_TABS.map = () => { const m = need("map", ["map"]); return m && !m.error ? om().replace('<h2 class="sec">價位地圖</h2>', ladder2(m) + '<h2 class="sec">價位地圖（表格）</h2>') : om(); }; }
+{ const om = renderMap; NEW_TABS.map = () => { const m = need("map", ["map"]); const sim = '<span class="sim">模擬資料</span>'; return (m && !m.error ? om().replace('<h2 class="sec">價位地圖</h2>', ladder2(m) + '<h2 class="sec">價位地圖（表格）</h2>') : om()).replace('<h2 class="sec">未來幾天的總經事件', '<h2 class="sec">' + sim + '未來幾天的總經事件'); }; }
+{ const os = renderStats; NEW_TABS.stat = () => '<p class="behind" style="margin:12px 14px;font-weight:700;color:var(--up)">預覽：這一頁的數字全部是模擬資料，只看版面；合併後第一個 21:00 班次才有真實統計。</p>' + os().replace(/<h2 class="sec">/g, '<h2 class="sec"><span class="sim">模擬資料</span>'); }
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
