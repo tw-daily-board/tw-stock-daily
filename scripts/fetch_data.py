@@ -821,15 +821,17 @@ def main():
     # 研究統計與長期存檔：21:00 融資班與手動執行才連線補台指期日 K、美股收盤（一天一次就夠），其他班只重算
     import fetch_stats
     import fetch_trend
-    fetch_stats.update(warn, fetch_trend.csv_rows, out if fresh else None, today, fetch=("margin" in require or not require))
+    stat_errs = fetch_stats.update(warn, fetch_trend.csv_rows, out if fresh else None, today, fetch=("margin" in require or not require))
     print(f"OK {out['date']}{'' if fresh else '（沿用舊股票資料）'} fut={out['fut'] and out['fut']['date']}")
     # 已抓到的資料照常寫入（workflow 仍會提交與部署），但排程負責的資料缺了就讓流程失敗
     errs = check_required(require, out, today)
+    for e in stat_errs:   # 研究統計的資料錯誤（美股日期出現週末）：其他資料照常寫入，但讓流程失敗、發失敗通知
+        print(f"::error title=研究統計資料錯誤::{e}")
     if errs and market_closed(today):
         print(f"::notice title=臨時休市::{today} 證交所與期交所都沒有資料，判定為臨時休市（不在假日表上），不視為錯誤")
-        return
-    if errs:
-        raise RuntimeError("；".join(errs))
+        errs = []
+    if errs or stat_errs:
+        raise RuntimeError("；".join(errs + stat_errs))
 
 
 def write_status(ok, error=None):

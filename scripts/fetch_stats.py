@@ -142,22 +142,44 @@ def update_daily(latest, warn):
     write_csv("daily.csv", DAILY_COLS, rows)
 
 
-def update_us(warn):
+def weekend_dates(rows, col):
+    """存檔裡某欄有值、日期卻是週六日的列（美股沒有週末交易日；出現就是日期換算錯了）"""
+    return sorted(d for d, r in rows.items() if r.get(col) and date.fromisoformat(d).weekday() >= 5)
+
+
+def update_us(warn, errors):
+    """每次以 Yahoo 回傳的整段（2 年）重寫該欄：抓到的範圍內，存檔有、這次沒有的日期一律清掉，
+    避免舊的錯誤日期和新的正確日期並存。出現週末日期就不寫這一欄，並列入 errors（讓排程失敗）。"""
     import fetch_world
     rows = read_csv("us_daily.csv")
+    changed = False
     for col, sym in (("NQ", "NQ=F"), ("SOX", "^SOX")):
         try:
             j = fetch_world.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym.replace('^', '%5E').replace('=', '%3D')}?range=2y&interval=1d")
             res = j["chart"]["result"][0]
-            tz = timezone(timedelta(seconds=res["meta"].get("gmtoffset", 0)))
+            got = {}
             for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0].get("close") or []):
-                if c is None:
-                    continue
-                d = datetime.fromtimestamp(t, tz).strftime("%Y-%m-%d")
-                rows.setdefault(d, {"date": d})[col] = round(c, 2)
+                if c is not None:
+                    got[fetch_world.bar_date(t, res["meta"], "America/New_York")] = round(c, 2)
+            if not got:
+                raise RuntimeError("沒有收盤資料")
+            bad = weekend_dates({d: {col: v} for d, v in got.items()}, col)
+            if bad:
+                raise ValueError(f"日期換算出週末：{', '.join(bad[:5])}（共 {len(bad)} 筆），這一欄不寫入")
+            first = min(got)
+            for d, r in rows.items():   # 抓到的範圍內這次沒有的日期、任何週末日期（舊版換算錯位留下的）都清掉
+                if (d >= first and d not in got) or date.fromisoformat(d).weekday() >= 5:
+                    r[col] = ""
+            for d, v in got.items():
+                rows.setdefault(d, {"date": d})[col] = v
+            changed = True
+        except ValueError as e:
+            errors.append(f"美股日收盤（{sym}）{e}")
+            warn(f"美股日收盤存檔未更新（{sym}）", e)
         except Exception as e:  # noqa: BLE001
             warn(f"美股日收盤存檔未更新（{sym}）", e)
-    if rows:
+    if changed:
+        rows = {d: r for d, r in rows.items() if any(r.get(c) not in (None, "") for c in US_COLS[1:])}
         write_csv("us_daily.csv", US_COLS, rows)
 
 
@@ -259,22 +281,25 @@ def corr(xs, ys):
 
 
 def night_us_stats(tx):
-    """夜盤 D（D 前一個交易日晚上開盤）對應美股「D 之前最近一個美股交易日」的收盤對收盤報酬"""
+    """夜盤 D（D 前一個交易日晚上開盤）對應美股「D 之前最近一個美股交易日」的收盤對收盤報酬。
+    美股交易日只用 NQ 與 SOX 都有收盤的日子，兩欄用同一組日期（某欄缺值時不會拿到隔更遠的一天，也不會因此少算）。
+    存檔出現週末日期（日期換算錯）就不算，回傳 error，網頁顯示原因。"""
     us = read_csv("us_daily.csv")
-    us_dates = sorted(us)
-    out = {}
+    bad = {c: weekend_dates(us, c) for c in ("NQ", "SOX")}
+    if any(bad.values()):
+        return {"error": "美股存檔有週末日期（" + "、".join(f"{c} {len(v)} 筆" for c, v in bad.items() if v) + "），日期換算有誤，暫不計算"}
+    days = sorted(d for d, r in us.items() if fl(r.get("NQ")) and fl(r.get("SOX")))
+    out = {"days_from": days[0] if days else None, "days_to": days[-1] if days else None}
     for col in ("NQ", "SOX"):
         xs, ys = [], []
         for (d0, a), (d1, b) in zip(tx, tx[1:]):
             nc, pc = fl(b.get("night_close")), fl(a.get("day_close"))
             if nc is None or pc is None or b.get("night_month") != a.get("month"):
                 continue
-            prev = [u for u in us_dates if u < d1]
+            prev = [u for u in days if u < d1]
             if len(prev) < 2:
                 continue
-            u1, u0 = fl(us[prev[-1]].get(col)), fl(us[prev[-2]].get(col))
-            if not u1 or not u0:
-                continue
+            u1, u0 = fl(us[prev[-1]][col]), fl(us[prev[-2]][col])
             xs.append((u1 / u0 - 1) * 100)
             ys.append((nc / pc - 1) * 100)
         out[col] = corr(xs, ys)
@@ -323,19 +348,25 @@ def build():
 
 
 def update(warn, csv_rows=None, latest=None, today=None, fetch=True):
-    """fetch_data.py 呼叫：fetch=True 才連線更新台指期日 K 與美股；每日存檔與統計只用本機檔案。任何一步失敗只警告"""
+    """fetch_data.py 呼叫：fetch=True 才連線更新台指期日 K 與美股；每日存檔與統計只用本機檔案。
+    一般失敗只警告；資料本身錯了（美股日期出現週末）回傳錯誤訊息清單，由 fetch_data.py 讓排程失敗"""
     today = today or datetime.now(TW).date()
+    errors = []
     if fetch and csv_rows:
         update_tx(csv_rows, today, warn)
-        update_us(warn)
+        update_us(warn, errors)
     try:
         update_daily(latest, warn)
     except Exception as e:  # noqa: BLE001
         warn("每日存檔未更新", e)
     try:
-        OUT.write_text(json.dumps(build(), ensure_ascii=False, separators=(",", ":")))
+        st = build()
+        if (st.get("night_us") or {}).get("error"):
+            errors.append("研究統計：" + st["night_us"]["error"])
+        OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(",", ":")))
     except Exception as e:  # noqa: BLE001
         warn("研究統計未更新", e)
+    return errors
 
 
 if __name__ == "__main__":

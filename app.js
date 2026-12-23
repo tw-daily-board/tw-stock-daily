@@ -1630,8 +1630,8 @@ function renderStats() {
     ${fewNote}${fn("跳空＝台指期近月日盤開盤－前一個交易日日盤收盤（換月那天不算）。回補＝當天日盤最高到最低之間有碰到前一日收盤。夜盤收盤是同一個月份契約才比。資料：期交所每日行情，第一次回補約 13 個月，之後每天累積。")}</div>`;
   // 3 夜盤與美股連動
   const crow = (k, x) => x ? `<tr class="${few(x)}"><td>${k}</td><td>${x.n}</td><td>${num(x.r, 2)}${sub("±" + num(x.r_se, 2))}</td><td>${num(x.beta, 2)}${sub("±" + num(x.beta_se, 2))}</td></tr>` : `<tr><td>${k}</td><td colspan="3" class="mute">資料不到 5 筆</td></tr>`;
-  const s3 = `<h2 class="sec">夜盤與美股連動</h2><div class="sc"><table class="ft"><thead><tr><th>美股</th><th>n</th><th>相關係數</th><th>beta</th></tr></thead><tbody>${crow("NQ 期貨", nu?.NQ)}${crow("費城半導體", nu?.SOX)}</tbody></table>
-    ${fn("夜盤報酬＝夜盤收盤÷前一個交易日日盤收盤－1；美股報酬＝夜盤那一晚美股收盤對前一天收盤。beta＝美股漲 1% 時夜盤平均漲多少 %。美股收盤取自 Yahoo 圖表介面（公開但非官方）。相關不代表可以拿來交易：美股收盤時夜盤也差不多收了。")}</div>`;
+  const s3 = `<h2 class="sec">夜盤與美股連動</h2><div class="sc"><table class="ft"><thead><tr><th>美股</th><th>n</th><th>相關係數</th><th>beta</th></tr></thead><tbody>${nu?.error ? `<tr><td colspan="4" class="neg">${esc(nu.error)}</td></tr>` : crow("NQ 期貨", nu?.NQ) + crow("費城半導體", nu?.SOX)}</tbody></table>
+    ${fn("夜盤報酬＝夜盤收盤÷前一個交易日日盤收盤－1；美股報酬＝夜盤那一晚美股收盤對前一天收盤。beta＝美股漲 1% 時夜盤平均漲多少 %。美股交易日只用 NQ 與費城半導體都有收盤的日子，兩列用同一組日期；日期以紐約時間為準。美股收盤取自 Yahoo 圖表介面（公開但非官方）。相關不代表可以拿來交易：美股收盤時夜盤也差不多收了。")}</div>`;
   // 4 外資留倉成本（推估）
   const s4 = fc ? `<h2 class="sec">外資台指期留倉成本 <span class="gtag gs">推估</span></h2><div class="sc"><div class="sr vs">
       <div><h3>推估成本（${md(fc.last.date)}）</h3><p class="big">${num(fc.last.cost)}</p><p class="mute">淨部位 ${sg(fc.last.oi)} 口・結算價 ${num(fc.last.px)}</p>${spark(fc.series.map(x => x.cost))}</div>
