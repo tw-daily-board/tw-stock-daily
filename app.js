@@ -1555,7 +1555,7 @@ function renderMap() {
       <div><h3>參考價</h3><p class="big">${num(ref)}</p><p class="mute">${esc(m.ref_label)}</p></div>
       <div><h3>預期一天 ±1σ</h3><p class="big">±${num(r.sigma_pts)} 點</p><p class="mute">${num(r.dn1)}～${num(r.up1)}（±${num(r.sigma_pct, 2)}%）</p></div>
       <div><h3>±2σ</h3><p class="big">±${num(r.sigma_pts * 2)} 點</p><p class="mute">${num(r.dn2)}～${num(r.up2)}</p></div>
-    </div><p class="fn">±1σ＝台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）÷√252 換成一天的標準差。${hit ? `近 ${hit.n} 日加權指數收盤實際落在前一天 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，標準誤 ${num(hit.se, 1)} 個百分點），常態分布理論值約 68%。` : "命中率樣本不足。"}</p>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
+    </div><p class="fn">±1σ＝台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）÷√252 換成一天的標準差。${hit ? `近 ${hit.n} 日加權指數收盤實際落在前一天 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，95% 信賴區間 ${num(hit.lo, 1)}%～${num(hit.hi, 1)}%，Wilson 法），常態分布理論值約 68%；區間沒有涵蓋 68% 才代表 VIX 這段期間明顯低估或高估實際波動。` : "命中率樣本不足。"}</p>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
   // 2 價位地圖
   const rows = m.levels.map(x => {
     const isRef = ref != null && Math.round(ref) === x.price;
