@@ -714,3 +714,4 @@ p.cpn{font-size:12px;color:var(--mute);margin:6px 14px 4px;line-height:1.45}
 /* 首頁價位軌：相鄰的上方標籤上下錯開，手機上不重疊 */
 .rail2 .rlb.rtop.r2{top:-4px}
 .rail2{margin-top:14px}
+table.cp{border-collapse:separate;border-spacing:0}

@@ -2013,7 +2013,7 @@ function compactTables(box) {
     if (t.closest(".lad2") || t.classList.contains("sig2") || t.dataset.cp) return;
     const wrap = t.parentElement, avail = (wrap?.clientWidth || innerWidth) - 2;
     // 表格寬 100%：放得下時 offsetWidth 等於容器寬，放不下才會更寬
-    const over = () => t.offsetWidth > (wrap?.clientWidth || innerWidth) + 1;
+    const over = () => { const cw = (wrap?.clientWidth || innerWidth) + 1; return Math.max(t.offsetWidth, t.scrollWidth) > cw || (wrap && wrap.scrollWidth > cw); };
     if (!over()) return;
     // 外資買賣超的兩張表用固定欄寬對齊：手機收合時拿掉，否則收起的欄還佔著寬度
     if (t.querySelector("colgroup")) { t.querySelector("colgroup").remove(); t.classList.remove("fx"); }
