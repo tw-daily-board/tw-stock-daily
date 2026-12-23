@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2457d6">
+<title>台股盤後速覽 全站改版樣稿</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="redesign.css">
+</head>
+<body>
+<div class="pvb"><b>全站改版樣稿（尚未合併、不是正式網站）</b>：數字是 12/23 的真實資料；標「模擬資料」的是模擬的（研究統計整頁、總經事件）。紅色警告是示範（重現 12/17 的失敗）。</div>
+<header class="top">
+  <div class="bar"><h1>台股盤後速覽</h1>
+    <div class="acts"><a href="#ss" aria-label="查個股">查個股</a><a href="#sitemap">網站地圖</a>
+      <details class="set"><summary aria-label="設定">設定</summary><div class="setbox"><label>點代號／名稱查個股：<select id="site"></select></label></div></details></div></div>
+  <p id="meta" class="meta">載入中…</p>
+</header>
+<div class="layout"><aside id="side" aria-label="全部分頁"></aside>
+<div class="mainc"><nav id="crumb" aria-label="目前位置"></nav><nav id="tabs" aria-label="分頁"></nav>
+<nav id="view" aria-label="法人">
+  <button data-v="fi" class="on">外資</button>
+  <button data-v="it">投信</button>
+  <button data-v="dl">自營商</button>
+  <button data-v="inst">法人合計</button>
+</nav>
+<main><div class="scroll"></div>
+<p class="note" id="note" hidden>
+    漲紅跌綠（台股慣例）。成交量單位：張；成交金額單位：億元；三大法人買賣超單位：張（外資含外資自營商；自營商含自行買賣與避險）。
+    「10日合計」為最近 10 個交易日加總。範圍為上市＋上櫃，個股榜已排除 ETF。權值股市值＝收盤價×已發行普通股數，占比以該股所屬市場（上市或上櫃）全體普通股市值為分母。
+    「外資買賣超」分頁：外資及陸資含外資自營商，依當日買賣超股數排序，個股與 ETF 分頁各自獨立排名；當日金額＝買賣超股數×當日收盤價（估計值）；合計列的「前日」「10日合計」為同一批個股的加總。
+    點欄位標題可排序。
+  </p>
+<p class="foot">資料來源：臺灣證券交易所、證券櫃檯買賣中心、臺灣期貨交易所。全部依固定規則整理，僅供參考，不構成投資建議。</p></main></div></div>
+<nav id="groups" aria-label="分類"></nav>
+<script>
+// 預覽用：status.json 的時間換成開頁前 1 小時（示範「最近一次自動更新失敗」）
+{ const of = window.fetch; window.fetch = (u, o) => String(u).includes("status.json") ? of(u, o).then(r => r.json()).then(j => ({ ok: true, json: async () => ({ ...j, at: new Date(Date.now() - 3600e3 + 8 * 3600e3).toISOString().slice(0, 19) + "+08:00" }) })) : of(u, o); }
+</script>
+<script src="app.js"></script>
+</body></html>
