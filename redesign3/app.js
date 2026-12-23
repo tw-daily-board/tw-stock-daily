@@ -2012,7 +2012,9 @@ function compactTables(box) {
   box.querySelectorAll("table").forEach(t => {
     if (t.closest(".lad2") || t.classList.contains("sig2") || t.dataset.cp) return;
     const wrap = t.parentElement, avail = (wrap?.clientWidth || innerWidth) - 2;
-    if (t.scrollWidth <= avail + 1) return;
+    // 表格寬 100%：放得下時 offsetWidth 等於容器寬，放不下才會更寬
+    const over = () => t.offsetWidth > (wrap?.clientWidth || innerWidth) + 1;
+    if (!over()) return;
     const hr = t.tHead ? [...t.tHead.rows] : [], head = hr.at(-1);
     const body = [...(t.tBodies[0]?.rows || [])].filter(r => !r.classList.contains("vd") && !r.classList.contains("xd") && r.cells.length > 1);
     if (!head || !body.length) return;
@@ -2035,12 +2037,13 @@ function compactTables(box) {
     const rowsAll = [head, ...body];
     const apply = () => rowsAll.forEach(r => [...r.cells].forEach((c, i) => c.classList.toggle("xc", i < n && !keep.includes(i))));
     apply();
-    // 欄位收起後其他欄會變寬（原本換行的字變成一行）：還是太寬就再從優先順序最後面收一欄，最少留 2 欄
-    while (t.scrollWidth + btnW > avail + 1 && keep.length > 2) { keep.pop(); apply(); }
-    const hide = [...Array(n).keys()].filter(i => !keep.includes(i)), label = i => head.cells[i].textContent.trim();
     const th = document.createElement("th"); th.className = "xb"; th.setAttribute("aria-label", "展開"); head.appendChild(th);
-    body.forEach(r => {
-      const td = document.createElement("td"); td.className = "xb";
+    const btns = body.map(r => { const td = document.createElement("td"); td.className = "xb"; r.appendChild(td); return td; });
+    // 欄位收起後其他欄會變寬（原本換行的字變成一行）：還是太寬就再從優先順序最後面收一欄，最少留 2 欄
+    while (over() && keep.length > 2) { keep.pop(); apply(); }
+    const hide = [...Array(n).keys()].filter(i => !keep.includes(i)), label = i => head.cells[i].textContent.trim();
+    body.forEach((r, ri) => {
+      const td = btns[ri];
       const b = document.createElement("button"); b.type = "button"; b.textContent = "＋"; b.setAttribute("aria-label", "看其餘欄位"); b.setAttribute("aria-expanded", "false");
       b.onclick = e => {
         e.stopPropagation();
@@ -2050,7 +2053,7 @@ function compactTables(box) {
         d.innerHTML = `<td colspan="${keep.length + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
         r.after(d); b.textContent = "－"; b.setAttribute("aria-expanded", "true");
       };
-      td.appendChild(b); r.appendChild(td);
+      td.appendChild(b);
     });
     // 合計列等跨欄的列：把跨欄數扣掉被收起的欄
     [...(t.tFoot?.rows || []), ...[...(t.tBodies[0]?.rows || [])].filter(r => !body.includes(r) && !r.classList.contains("xd"))].forEach(r => {
