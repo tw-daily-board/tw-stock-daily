@@ -38,4 +38,25 @@
 { const of = window.fetch; window.fetch = (u, o) => String(u).includes("status.json") ? of(u, o).then(r => r.json()).then(j => ({ ok: true, json: async () => ({ ...j, at: new Date(Date.now() - 3600e3 + 8 * 3600e3).toISOString().slice(0, 19) + "+08:00" }) })) : of(u, o); }
 </script>
 <script src="app.js"></script>
+<script>
+// 自我檢查（網址加 ?selftest）：依導覽設定逐一切換每個分頁，確認有內容、目前位置正確、沒有程式錯誤
+if (location.search.includes("selftest")) {
+  const errs = []; addEventListener("error", e => errs.push(e.message));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  (async () => {
+    while (!data) await wait(200);
+    const rows = [];
+    for (const k of [...NAV.flatMap(g => g.subs.map(s => s.k)), "sitemap"]) {
+      const e0 = errs.length; go(k); await wait(k === "ss" ? 2500 : 1800);
+      const txt = document.querySelector(".scroll").innerText.trim(), chip = document.querySelector("#tabs button.on")?.dataset.t, crumb = document.getElementById("crumb").innerText.replace(/\s+/g, " ");
+      const warn = document.querySelector("#meta .behind") ? "有" : "無";
+      rows.push(`${k}｜字數 ${txt.length}｜子分頁亮 ${chip ?? "-"}｜警告 ${warn}｜${errs.length > e0 ? "錯誤 " + errs.slice(e0).join("; ") : "無錯誤"}｜${crumb.slice(0, 40)}`);
+    }
+    const box = document.createElement("pre"); box.id = "selftest"; box.style.cssText = "white-space:pre-wrap;font-size:11px;background:#fff;border:2px solid #000;padding:8px;margin:8px";
+    box.textContent = "自我檢查結果
+" + rows.join("
+"); document.body.prepend(box); scrollTo(0, 0);
+  })();
+}
+</script>
 </body></html>

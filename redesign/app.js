@@ -24,16 +24,16 @@ function strip2(x, go) {
   const v = (signed ? sg2(x.val, x.fmt) : nf2(x.val, x.fmt)) + (x.unit === "%" ? "%" : x.unit ? `<span class="u"> ${x.unit}</span>` : "");
   const hot = x.pct <= 10 || x.pct >= 90;
   return `<a class="st2 ${hot ? "hot" : ""}" href="#${go}"><span class="nm">${x.name}<small>${x.date}</small></span><span class="v ${x.key === "fi" || x.key === "net" ? (x.val > 0 ? "up" : "down") : ""}">${v}${chg}</span>
-  <span class="bar"><i class="z" style="left:0;width:10%"></i><i class="z" style="left:90%;width:10%"></i>${prev.map(p => `<i class="pd" style="left:${p}%"></i>`).join("")}<i class="dt" style="left:${x.pct}%"></i></span>
-  <span class="ax"><span>0</span><span>60 日第 <b>${x.pct}</b> 百分位${hot ? "・極端" : ""}</span><span>100</span></span>
-  <span class="rg">60 日區間 ${nf2(x.lo, x.fmt > 1 ? 1 : x.fmt)} ～ ${nf2(x.hi, x.fmt > 1 ? 1 : x.fmt)}</span>${spk2(x.spark, 88, 26)}</a>`;
+  <span class="rbar"><i class="rz" style="left:0;width:10%"></i><i class="rz" style="left:90%;width:10%"></i>${prev.map(p => `<i class="rpd" style="left:${p}%"></i>`).join("")}<i class="rdt" style="left:${x.pct}%"></i></span>
+  <span class="rax"><span>0</span><span>60 日第 <b>${x.pct}</b> 百分位${hot ? "・極端" : ""}</span><span>100</span></span>
+  <span class="rrg">60 日區間 ${nf2(x.lo, x.fmt > 1 ? 1 : x.fmt)} ～ ${nf2(x.hi, x.fmt > 1 ? 1 : x.fmt)}</span>${spk2(x.spark, 88, 26)}</a>`;
 }
 function rail2(M) {
   const R = M.range, lo = R.dn2 - 180, hi = R.up2 + 180, P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
   return `<a class="rail2" href="#map"><span class="b2" style="left:${P(R.dn2)};width:calc(${P(R.up2)} - ${P(R.dn2)})"></span><span class="b1" style="left:${P(R.dn1)};width:calc(${P(R.up1)} - ${P(R.dn1)})"></span>
-  ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<span class="tk" style="left:${P(v)}"></span><span class="lb bt" style="left:${P(v)}">${t}</span>`).join("")}
+  ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<span class="tk" style="left:${P(v)}"></span><span class="rlb rbot" style="left:${P(v)}">${t}</span>`).join("")}
   ${[37900, 37000, 36900].map(v => `<span class="tk o" style="left:${P(v)}"></span>`).join("")}
-  <span class="lb t" style="left:${P(37900)}">壓力 37,900</span><span class="lb t" style="left:${P(36950)};transform:translateX(-100%)">支撐 37,000・痛點 36,900</span>
+  <span class="rlb rtop" style="left:${P(37900)}">壓力 37,900</span><span class="rlb rtop" style="left:${P(36950)};transform:translateX(-100%)">支撐 37,000・痛點 36,900</span>
   <span class="now" style="left:${P(M.ref)}"></span><span class="nowl" style="left:${P(M.ref)}">${nf2(M.ref)}</span></a>`;
 }
 const pill2 = t => t === "多" ? `<span class="pl up">▲ 多</span>` : t === "空" ? `<span class="pl down">▼ 空</span>` : t ? `<span class="pl mid">● 中</span>` : `<span class="mute">—</span>`;
@@ -63,12 +63,12 @@ function ladder2(M) {
   const d = l => `<i>${sg2(l.price - M.ref)}</i>`;
   const cl = L.filter(l => l.cluster).map(l => l.price);
   return `<h2 class="sec">價位梯</h2><div class="sc opt"><div class="lad2" style="height:${H}px">
-   <span class="bd" style="top:${y(R.up2)}px;height:${y(R.dn2) - y(R.up2)}px;opacity:.55"></span><span class="bd" style="top:${y(R.up1)}px;height:${y(R.dn1) - y(R.up1)}px"></span><span class="ax"></span>
-   ${cl.map(p => `<span class="cl" style="top:${y(p) - 6}px"></span>`).join("")}
+   <span class="rbd" style="top:${y(R.up2)}px;height:${y(R.dn2) - y(R.up2)}px;opacity:.55"></span><span class="rbd" style="top:${y(R.up1)}px;height:${y(R.dn1) - y(R.up1)}px"></span><span class="rax"></span>
+   ${cl.map(p => `<span class="rcl" style="top:${y(p) - 6}px"></span>`).join("")}
    ${left.map(l => `<span class="lv l" style="top:${y(l.price)}px"></span>`).join("")}${right.map(l => `<span class="lv r" style="top:${y(l.price)}px"></span>`).join("")}
    ${place(left).map(([l, t]) => `<span class="tx l" style="top:${t}px"><b>${nf2(l.price)}</b>${lab(l)} ${d(l)}</span>`).join("")}
    ${place(right).map(([l, t]) => `<span class="tx r" style="top:${t}px"><b>${nf2(l.price)}</b>${lab(l)} ${ex(l) ? `<i>${ex(l)}</i>` : ""} ${d(l)}</span>`).join("")}
-   <span class="ref" style="top:${y(M.ref)}px"></span><span class="refl" style="top:${y(M.ref)}px">${nf2(M.ref)} 收</span></div>
+   <span class="rref" style="top:${y(M.ref)}px"></span><span class="rrefl" style="top:${y(M.ref)}px">${nf2(M.ref)} 收</span></div>
    <p class="side2"><span>← σ 區間・整數關卡（黃＝60 點內有不同種類價位）</span><span>選擇權壓力支撐・痛點 →</span></p></div>`;
 }
 
