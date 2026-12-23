@@ -572,6 +572,7 @@ def run_pre(today, require):
             fetch_pre.write(fetch_pre.build(today, now(), warn, fallback="pre" not in require,
                                             may_wait=lambda: time.time() + 300 < deadline))
             print(f"OK 盤前 {today}")
+            update_map(fetch_calendar=True)
             return
         except fetch_fut.NotPublished as e:
             if time.time() + 300 < deadline:
@@ -588,6 +589,12 @@ def run_pre(today, require):
                 time.sleep(300)
                 continue
             raise
+
+
+def update_map(fetch_calendar=False):
+    """今日交易地圖（data/map.json）：用已寫好的 latest.json、pre.json、trend.json 等計算；失敗只警告"""
+    import fetch_map
+    fetch_map.update(warn, get_json if fetch_calendar else None)
 
 
 def warn(title, e):
@@ -810,6 +817,7 @@ def main():
     (DATA / "latest.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     if fresh:
         save_history(out)
+    update_map(fetch_calendar=True)
     print(f"OK {out['date']}{'' if fresh else '（沿用舊股票資料）'} fut={out['fut'] and out['fut']['date']}")
     # 已抓到的資料照常寫入（workflow 仍會提交與部署），但排程負責的資料缺了就讓流程失敗
     errs = check_required(require, out, today)

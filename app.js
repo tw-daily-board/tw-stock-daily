@@ -1541,7 +1541,56 @@ function renderSS(box) {
   bindSSChart(res);
 }
 
-const NEW_TABS = { sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
+// ---- 今日交易地圖（data/map.json，由 scripts/fetch_map.py 用網站既有資料計算）----
+const LV_KIND = { day: "日盤", night: "夜盤", opt: "選擇權", pain: "最大痛點", sigma: "預期波動", round: "整數" };
+function renderMap() {
+  const m = need("map", ["map", "home"]);
+  if (!m) return '<div class="empty">載入中…</div>';
+  if (m.error) return '<div class="empty">今日交易地圖尚未產生，下一班排程會自動補上。</div>';
+  const r = m.range, b = m.basis, ref = m.ref;
+  const head = `<h2 class="sec">今日交易地圖（期貨 ${m.fut_date}${m.night ? "・含夜盤" : ""}）</h2>`;
+  // 1 預期波動
+  const hit = r?.hit;
+  const rng = r ? `<div class="sr vs">
+      <div><h3>參考價</h3><p class="big">${num(ref)}</p><p class="mute">${esc(m.ref_label)}</p></div>
+      <div><h3>預期一天 ±1σ</h3><p class="big">±${num(r.sigma_pts)} 點</p><p class="mute">${num(r.dn1)}～${num(r.up1)}（±${num(r.sigma_pct, 2)}%）</p></div>
+      <div><h3>±2σ</h3><p class="big">±${num(r.sigma_pts * 2)} 點</p><p class="mute">${num(r.dn2)}～${num(r.up2)}</p></div>
+    </div><p class="fn">±1σ＝台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）÷√252 換成一天的標準差。${hit ? `近 ${hit.n} 日加權指數收盤實際落在前一天 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，95% 信賴區間 ${num(hit.lo, 1)}%～${num(hit.hi, 1)}%，Wilson 法），常態分布理論值約 68%；區間沒有涵蓋 68% 才代表 VIX 這段期間明顯低估或高估實際波動。` : "命中率樣本不足。"}</p>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
+  // 2 價位地圖
+  const rows = m.levels.map(x => {
+    const isRef = ref != null && Math.round(ref) === x.price;
+    return `<tr class="${isRef ? "lvref" : ""}"><td><b>${num(x.price)}</b></td><td class="l">${esc(x.label)}${x.cluster ? ' <span class="gtag gs">密集</span>' : ""}</td><td class="mute l mh">${LV_KIND[x.kind] || ""}</td><td class="${cls(x.dist)}">${x.dist ? sg(x.dist) : "0"}</td><td class="${cls(x.dist)} mh">${sg(x.dist_pct, 2)}%</td></tr>`;
+  });
+  const lv = `<div class="sc"><table class="ft lvl"><thead><tr><th>價位</th><th class="l">來源</th><th class="l mh">類別</th><th>距參考價</th><th class="mh">%</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+    <p class="fn">依價位由高到低。日盤高低收與結算價是近月台指期（${m.month || "-"}）${m.night ? "；夜盤高低是接在這個日盤之後的夜盤" : "；夜盤還沒開或還沒公布（早上 07:15 更新後會列入）"}。壓力／支撐取最近到期系列未平倉最大的買權／賣權履約價（同選擇權支撐壓力頁）；最大痛點是最近系列讓買方到期總價值最小的結算價；整數關卡每 ${num(500)} 點。「密集」：${num(60)} 點內還有其他種類的價位。超過 ±3σ 的價位不列。全部依固定規則計算，不是預測。</p></div>`;
+  // 3 基差與價差
+  const bh = b?.hist || [];
+  const bas = b ? `<div class="sr vs">
+      <div><h3>基差（${esc(b.near?.name || "近月")}－加權）</h3><p class="big ${cls(b.basis)}">${sg(b.basis, 1)}</p><p class="mute">${b.basis > 0 ? "正價差" : b.basis < 0 ? "逆價差" : "平"}・${num(b.near?.close)} vs ${num(b.index, 2)}</p>${spark(bh.map(x => x.basis), "bar")}</div>
+      <div><h3>近遠月價差（${esc(b.far?.name || "次月")}－${esc(b.near?.name || "近月")}）</h3><p class="big ${cls(b.spread)}">${sg(b.spread, 1)}</p><p class="mute">近 ${bh.length} 日 ${bh.length ? num(Math.min(...bh.map(x => x.spread ?? Infinity)), 0) + "～" + num(Math.max(...bh.map(x => x.spread ?? -Infinity)), 0) : "-"}</p>${spark(bh.map(x => x.spread))}</div>
+      <div><h3>距近月結算</h3><p class="big">${b.days_to_settle == null ? "-" : b.days_to_settle + " 天"}</p><p class="mute">${b.settle ? mdw(b.settle) + " 結算；接近結算日基差會收斂到 0" : ""}</p></div>
+    </div><p class="fn">${esc(b.note)}。走勢圖為近 ${bh.length} 個交易日（每日存檔最多保留約 30 天）。</p>` : "";
+  // 4 最大痛點
+  const mp = m.maxpain?.length ? `<div class="sc"><table class="ft"><thead><tr><th>到期</th><th>最大痛點</th><th>距參考價</th><th class="mh">總未平倉</th></tr></thead><tbody>${m.maxpain.map(x =>
+    `<tr><td>${mdw(x.exp)}${x.kind}</td><td><b>${num(x.strike)}</b></td><td class="${cls(x.strike - ref)}">${ref == null || x.strike == null ? "-" : sg(Math.round(x.strike - ref))}</td><td class="mh">${num(x.oi)} 口</td></tr>`).join("")}</tbody></table>
+    <p class="fn">最大痛點＝讓買方到期總價值（各履約價未平倉口數 × 價內點數）最小的結算價，常被當成賣方希望的結算位置。未平倉少的遠期系列參考性低；這是描述性的計算，沒有驗證過預測力。</p></div>` : "";
+  // 5 總經事件
+  const c = m.calendar;
+  const ev = c?.events?.length ? `<div class="sc"><table class="ft"><thead><tr><th>台北時間</th><th class="l">事件</th><th>重要度</th><th class="mh">預估／前值</th></tr></thead><tbody>${c.events.map(e => {
+    const t = e.at.replace("T", " ").slice(5, 16), past = new Date(e.at) < Date.now();
+    return `<tr class="${past ? "mute" : ""}"><td>${t}</td><td class="l">${e.cc}・${esc(e.title)}</td><td class="${e.impact === "高" ? "up" : ""}">${e.impact}</td><td class="mh">${esc(e.forecast ?? "-")}／${esc(e.previous ?? "-")}</td></tr>`;
+  }).join("")}</tbody></table>
+    <p class="fn">來源：${esc(c.source)}，更新 ${c.updated_at.replace("T", " ").slice(5, 16)}。只列美、日、中、歐的高／中重要度事件（過去 12 小時到未來 7 天，週曆只提供本週）；灰色為已公布。台灣央行理監事會不在這個週曆裡。</p></div>`
+    : `<p class="mute">${c ? "這段期間沒有高／中重要度事件。" : "總經行事曆尚未產生。"}</p>`;
+  return head + `<div class="sc opt">${rng}</div>` +
+    `<h2 class="sec">價位地圖</h2>${lv}` +
+    `<h2 class="sec">基差與近遠月價差</h2><div class="sc opt">${bas}</div>` +
+    `<h2 class="sec">最大痛點</h2>${mp}` +
+    `<h2 class="sec">未來幾天的總經事件</h2>${ev}` +
+    `<p class="fn">更新 ${m.generated_at.replace("T", " ").slice(5, 16)}。數字都來自網站已有的期貨、選擇權、VIX 資料（總經事件除外），和台指期、選擇權頁同一份資料。僅供參考，不構成投資建議。</p>`;
+}
+
+const NEW_TABS = { map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend() + ndMacro() + ndMoney() };
 
 const MOB_ROWS = 30, moreOpen = new Set();   // moreOpen：已按過「顯示全部」的分頁
 // 手機上很長的排行表先只顯示前 30 列，其餘按「顯示全部」才出現（展開的說明列跟著它的那一列）
@@ -1635,7 +1684,7 @@ siteSel.onchange = () => {
 // 圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
 const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const GROUPS = [
-  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["pre", "盤前速覽"], ["sig", "綜合訊號"]]],
+  ["home", "總覽", ICON('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'), [["home", "今日重點"], ["map", "今日交易地圖"], ["pre", "盤前速覽"], ["sig", "綜合訊號"]]],
   ["mkt", "大盤", ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), [["mkt", "市場強弱"], ["trend", "趨勢"]]],
   ["fo", "期權", ICON('<path d="M7 20V5"/><path d="M3 9l4-4 4 4"/><path d="M17 4v15"/><path d="M13 15l4 4 4-4"/>'), [["fut", "台指期"], ["opt", "選擇權支撐壓力"], ["ob", "選擇權建倉"], ["sf", "股票期貨"]]],
   ["chip", "籌碼", ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'), [["cap", "權值股"], ["stocks", "熱門個股"], ["etfs", "熱門 ETF"], ["fi", "外資買賣超"], ["fi_etf", "ETF 外資"], ["fh", "外資持股"], ["mgn", "融資融券"], ["sbl", "借券賣出"], ["big", "大戶持股"]]],
@@ -1721,6 +1770,17 @@ function renderHome() {
     cards.push(card("sig", "綜合判讀", `<p class="vd2"><span>短線</span><b class="${vcls(t.short.verdict)}">${t.short.verdict}</b></p><p class="vd2"><span>中期</span><b class="${vcls(t.mid.verdict)}">${t.mid.verdict}</b></p>` + dimGrid(t),
       ""));
   } else cards.push(card("sig", "綜合判讀", big("-"), "綜合分析尚未產生"));
+  // 今日交易地圖摘要：參考價、±1σ、最近的上下價位
+  const mp = need("map", ["map", "home"]);
+  if (mp && !mp.error && mp.ref != null) {
+    const above = mp.levels.filter(x => x.price > mp.ref && x.kind !== "sigma").at(-1), below = mp.levels.find(x => x.price < mp.ref && x.kind !== "sigma");
+    const nextEv = mp.calendar?.events?.find(e => e.impact === "高" && new Date(e.at) > Date.now());
+    cards.push(card("map", "今日交易地圖", big(num(mp.ref)) +
+      `<ul class="evl"><li><span>±1σ</span><b>${mp.range ? num(mp.range.dn1) + "～" + num(mp.range.up1) : "-"}</b></li>` +
+      `<li><span>上方</span><b>${above ? num(above.price) : "-"}</b></li><li><span>下方</span><b>${below ? num(below.price) : "-"}</b></li>` +
+      `<li><span>下個高重要度事件</span><b>${nextEv ? nextEv.at.slice(5, 16).replace("T", " ") : "-"}</b></li></ul>`,
+      `${esc(mp.ref_label)}`));
+  }
   // 2 加權指數、3 漲跌家數
   if (mb) {
     const x = mb.twse, pct = x.change / (x.index - x.change) * 100, ma = item("加權指數 vs 20 日均線", "mid");
