@@ -25,7 +25,7 @@ h1{font:800 20px/1.2 var(--f-head);letter-spacing:.04em}
 #side{display:none}
 .mainc{min-width:0;padding:0 16px}
 #crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin:10px 0 6px;padding:0;max-width:none}
-#crumb span+span::before,#crumb span+b::before,#crumb b::before{content:"›";margin-right:6px;color:var(--line)}
+#crumb span+span::before,#crumb span+b::before{content:"›";margin-right:6px;color:var(--line)}
 #crumb b{color:var(--fg);font-size:14px}#crumb .fq{margin-left:auto}#crumb .fq::before{content:none}
 #crumb .bk{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;padding:4px 6px 4px 0;cursor:pointer}
 #tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding:2px 0 4px;max-width:none;align-items:center}
@@ -113,3 +113,4 @@ td .up::before,td.up::before{content:"▲";font-size:.7em;margin-right:2px}td .d
 td .pl::before,table.sig2 td span::before{content:none!important}
 /* 手機寬表格：欄寬依內容（原本固定 1100px 以上），名稱欄固定在左 */
 @media (max-width:760px){table,table.fx{min-width:0;table-layout:auto}th,td{padding:7px 8px}td.name{max-width:7.5em;overflow:hidden;text-overflow:ellipsis}}
+.shot #groups{position:static}.shot body,body.shot{padding-bottom:0}

@@ -18,7 +18,7 @@
 </header>
 <div class="layout"><aside id="side" aria-label="全部分頁"></aside>
 <div class="mainc"><nav id="crumb" aria-label="目前位置"></nav><nav id="tabs" aria-label="分頁"></nav>
-<nav id="view" aria-label="法人">
+<nav id="view" hidden aria-label="法人">
   <button data-v="fi" class="on">外資</button>
   <button data-v="it">投信</button>
   <button data-v="dl">自營商</button>
@@ -39,6 +39,7 @@
 </script>
 <script src="app.js"></script>
 <script>
+if (location.search.includes("shot")) document.body.classList.add("shot");
 // 自我檢查（網址加 ?selftest）：依導覽設定逐一切換每個分頁，確認有內容、目前位置正確、沒有程式錯誤
 if (location.search.includes("selftest")) {
   const errs = []; addEventListener("error", e => errs.push(e.message));
