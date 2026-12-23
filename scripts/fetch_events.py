@@ -159,5 +159,16 @@ def build(get_json, today, gap):
     }
 
 
+BRIEF = ROOT / "data" / "events_brief.json"
+
+
+def brief(v):
+    """首頁「今日事件」卡片用的小檔（約幾 KB）：首頁不必為了算則數載入整份 events.json（壓縮後約 390 KB）"""
+    nd = v["news_dates"][0] if v.get("news_dates") else None
+    return {"date": v["date"], "news_date": nd, "news_codes": [x["code"] for x in v["news"] if x["d"] == nd],
+            "exright": [{"d": x["d"], "code": x["code"]} for x in v.get("exright", [])]}
+
+
 def write(v):
     OUT.write_text(json.dumps(v, ensure_ascii=False, separators=(",", ":")))
+    BRIEF.write_text(json.dumps(brief(v), ensure_ascii=False, separators=(",", ":")))

@@ -17,18 +17,25 @@
 - `backup-ver0` 分支：改版前（13 個分頁平鋪）的完整備份。要還原：`git checkout backup-ver0 -- index.html app.js style.css`
 
 ## 排程（台灣時間，週一～五）
-由外部定時服務 **cron-job.org** 準時呼叫 GitHub 的 workflow_dispatch（帶 `slot` 參數）；GitHub 自己的排程常延遲 30 分鐘～2 小時甚至略過，只留一個當保險。
+由外部定時服務 **cron-job.org** 準時呼叫 GitHub 的 workflow_dispatch（帶 `slot` 參數）；GitHub 自己的排程常延遲數小時甚至略過，只拿來跑看門狗。
 - 07:15 盤前（slot=pre）：夜盤、夜盤三大法人（台指期多空、選擇權買賣權交易口數；夜盤沒有未平倉）、匯率、國際市場（美歐亞指數、美股期貨、台積電 ADR 與相關美股）、今日事件、昨晚重大訊息（夜盤沒出就每 5 分鐘重試，最多 45 分鐘）
 - 15:15 期貨與選擇權（slot=fut；沒出就每 5 分鐘重試，最多 45 分鐘）
 - 17:00 股票三大法人、行情、市場強弱、籌碼篩選（slot=stock；沒出就每 10 分鐘重試，最多 60 分鐘）
 - 21:00 融資融券、借券賣出、董監融資篩選、營收估值、當沖觀察、長期體質與綜合分析（slot=margin；沒出就每 10 分鐘重試，最多 60 分鐘），並取得晚間修正後的成交量值
-- 22:17 GitHub 保險排程：補跑一次完整更新，不檢查必要資料
+- 看門狗（`watchdog.yml`，GitHub 排程，台灣時間每天 22:40，實際常延遲數小時）：只檢查 `data/status.json` 的最後執行時間，超過 12 小時沒有執行就失敗並推 Telegram（抓 cron-job.org 停擺、權杖過期）。原本 22:17 的 GitHub 保險排程（補跑完整更新）已拿掉：2026-10-27～12-23 實際延遲中位數 7.9 小時（n=46），有時拖到隔天下午、緊貼 15:15 期貨班，而且不檢查資料
+- 網路暫時錯誤（逾時、403、Cloudflare 522／525 等）：排程負責的資料在該排程的等待時間內每 5／10 分鐘重試，不會 2～4 分鐘就失敗；等待時間到了仍失敗，股票沿用舊資料、網頁標示「抓取失敗」，流程失敗
+- 失敗通知：任何一步失敗都由 `scripts/alert.py` 把原因推到 Telegram（GitHub 的失敗信不寫原因）
+- 休市日的排程仍會抓重大訊息（OpenAPI 只給最近一天，週五晚間的訊息要到週六早上才抓得到）
 - 手動執行（Actions → Run workflow）：mode 預設 auto，台灣時間 09:00 前跑盤前、其他時間跑盤後完整更新；休市日的盤前會改用最近一次有資料的夜盤並標明日期
 - cron-job.org 用的 GitHub 權杖只有這個 repo 的 Actions 讀寫權限，2027-10-26 到期，到期前要換新並更新 4 個排程的 Authorization 標頭
 - 重大訊息每次執行都會抓（OpenAPI 只提供最近一天，靠每次執行累積）；集保股權分散表在股票排程抓，同一週只存一次
 
 ## 程式
 - `scripts/fetch_data.py`：主程式；股票行情、三大法人、權值股、外資買賣超 → `data/latest.json`
+- `scripts/alert.py`：失敗通知（daily-update 失敗讀 `data/status.json` 的錯誤；看門狗失敗讀 `data/watchdog.txt`），用 notify.py 的 Telegram 送出；`--dry-run` 只印訊息
+- `scripts/check_fresh.py`：看門狗，`data/status.json` 超過 `MAX_HOURS`（預設 12）小時沒更新就失敗
+- `data/status.json`：每次 fetch_data.py 結束都寫（時間、slot、成功與否、錯誤、執行網址）；網頁據此在標題下方顯示「最近一次自動更新失敗」或「已 N 小時沒有執行」
+- `data/events_brief.json`：首頁「今日事件」卡片用的小檔（最新一天重大訊息的代號、除權息日期），首頁不載入整份 events.json
 - `scripts/fetch_stock.py`：個股查詢用逐檔資料（近 60 日收盤、近 10 日法人，取自快取不另連線）→ `data/stock.json`
 - `scripts/fetch_screens.py`：籌碼篩選 → `data/screens.json`；還原股價計算（排除除權息與分割）
 - `scripts/notify.py`：Telegram 推送（07:50 盤前、15:30 期貨、21:00 綜合訊號＋融資摘要；只讀已產生的資料檔，資料不是當天的就不推）。金鑰放 GitHub Secrets `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`，不寫進任何檔案；推送失敗印 `::error::`，不影響資料更新與部署。`python scripts/notify.py pre --dry-run` 可在本機看訊息內容；Actions 的 telegram-test 可手動送一則測試訊息確認聊天室設定。推送成功會記在 `data/notified.json`（`scripts/save_notified.sh` 提交）；15:30 期貨那則沒送出時（例如 15:15 期交所暫時擋連線），17:00 股票時段抓到今天的期貨資料就以 `--catchup` 補發，訊息開頭標「補發」
