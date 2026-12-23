@@ -1793,7 +1793,7 @@ function showHealth() {
   const at = new Date(health.at), hours = (Date.now() - at) / 3600e3, when = health.at.replace("T", " ").slice(5, 16);
   const msgs = [];
   if (hours > HEALTH_MAX_HOURS) msgs.push(`自動更新已 ${Math.floor(hours)} 小時沒有執行（最後一次 ${when}），以下資料可能過期`);
-  else if (health.ok === false) msgs.push(`最近一次自動更新（${when}）失敗：${esc((health.error || "").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}`);
+  else if (health.ok === false) msgs.push(`最近一次自動更新（${when}）失敗：${esc((health.error || "").replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}`);
   el.innerHTML = msgs.map(m => `<br><span class="behind">⚠ ${m}</span>`).join("");
 }
 fetch("data/status.json", { cache: "no-cache" })
