@@ -711,3 +711,6 @@ p.cpn{font-size:12px;color:var(--mute);margin:6px 14px 4px;line-height:1.45}
 }
 /* 價位梯：右側標籤太長時換行，不撐出卡片 */
 .lad2 .tx{max-width:calc(50% - 36px);white-space:normal}
+/* 首頁價位軌：相鄰的上方標籤上下錯開，手機上不重疊 */
+.rail2 .rlb.rtop.r2{top:-4px}
+.rail2{margin-top:14px}

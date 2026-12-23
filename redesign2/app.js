@@ -1905,12 +1905,16 @@ function homeItems(tr) {
   const fin = col("fin_amt"), fl = [...rows].reverse().find(r => r.fin_amt != null);
   if (fl) { const i = rows.indexOf(fl), p = rows.slice(0, i).reverse().find(r => r.fin_amt != null);
     items.push({ name: "融資餘額", go: "mgn", val: fl.fin_amt, chg: p ? fl.fin_amt - p.fin_amt : null, chgd: 2, chgu: "億", unit: "億", fmt: 0, date: fl.date, all: fin.filter(x => x != null) }); }
-  const fi = col("fi");
-  if (last.fi != null) items.push({ name: "外資現貨（上市）", go: "fi", val: last.fi, unit: "億", fmt: 2, signed: true, colored: true, date: last.date, all: fi.filter(x => x != null),
-    note: `20 日累計 ${sg2(fi.slice(-20).reduce((a, x) => a + (x ?? 0), 0), 0)} 億` });
-  if (last.vix != null) items.push({ name: "台指 VIX", go: "opt", val: last.vix, fmt: 2, date: last.date, all: col("vix").filter(x => x != null) });
-  if (last.index != null) items.push({ name: "加權指數", go: "mkt", val: last.index, fmt: 2, date: last.date, all: col("index").filter(x => x != null),
-    chg: last.change != null ? last.change / (last.index - last.change) * 100 : null, chgd: 2, chgu: "%" });
+  // 股票端各欄公布時間不同（例如外資買賣超、融資晚於指數）：各自用最後一筆有值的那天，日期跟著標
+  const lastOf = k => [...rows].reverse().find(r => r[k] != null);
+  const fr = lastOf("fi"), fi = col("fi").filter(x => x != null);
+  if (fr) items.push({ name: "外資現貨（上市）", go: "fi", val: fr.fi, unit: "億", fmt: 2, signed: true, colored: true, date: fr.date, all: fi,
+    note: `20 日累計 ${sg2(fi.slice(-20).reduce((a, x) => a + x, 0), 0)} 億` });
+  const vr = lastOf("vix");
+  if (vr) items.push({ name: "台指 VIX", go: "opt", val: vr.vix, fmt: 2, date: vr.date, all: col("vix").filter(x => x != null) });
+  const ir = lastOf("index");
+  if (ir) items.push({ name: "加權指數", go: "mkt", val: ir.index, fmt: 2, date: ir.date, all: col("index").filter(x => x != null),
+    chg: ir.change != null ? ir.change / (ir.index - ir.change) * 100 : null, chgd: 2, chgu: "%" });
   return items;
 }
 // 明天的 ±1σ／±2σ 與最近的選擇權價位排在同一條軌上（data/map.json）
@@ -1925,7 +1929,7 @@ function rail2(mp) {
   return `<a class="rail2" href="#map" aria-label="交易地圖"><span class="b2" style="left:${P(R.dn2)};width:calc(${P(R.up2)} - ${P(R.dn2)})"></span><span class="b1" style="left:${P(R.dn1)};width:calc(${P(R.up1)} - ${P(R.dn1)})"></span>
   ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<span class="tk" style="left:${P(v)}"></span><span class="rlb rbot" style="left:${P(v)}">${t}</span>`).join("")}
   ${lab.map(l => `<span class="tk o" style="left:${P(l.price)}"></span>`).join("")}
-  ${groups.map(g => `<span class="rlb rtop" style="left:${P(g.reduce((a, l) => a + l.price, 0) / g.length)}">${g.map(l => `${tag(l)} ${num(l.price)}`).join("・")}</span>`).join("")}
+  ${groups.map((g, i) => `<span class="rlb rtop${i % 2 ? " r2" : ""}" style="left:${P(g.reduce((a, l) => a + l.price, 0) / g.length)}">${g.map(l => `${tag(l)} ${num(l.price)}`).join("・")}</span>`).join("")}
   <span class="now" style="left:${P(mp.ref)}"></span><span class="nowl" style="left:${P(mp.ref)}">${num(mp.ref)}</span></a>`;
 }
 const pill2 = lean => lean == null ? `<span class="mute">—</span>` : lean > 0 ? `<span class="pl up">▲ 多</span>` : lean < 0 ? `<span class="pl down">▼ 空</span>` : `<span class="pl mid">● 中</span>`;

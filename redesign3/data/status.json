@@ -1,0 +1,1 @@
+{"at": "2026-12-23T19:30:00+08:00", "slot": "stock", "ok": false, "error": "RuntimeError: fetch failed: https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=2026/12/23 HTTPError: HTTP Error 525（示範）", "run": null}
