@@ -709,3 +709,5 @@ p.cpn{font-size:12px;color:var(--mute);margin:6px 14px 4px;line-height:1.45}
   .two2{gap:10px}
   .set .setbox{right:0;left:auto;max-width:calc(100vw - 24px)}
 }
+/* 價位梯：右側標籤太長時換行，不撐出卡片 */
+.lad2 .tx{max-width:calc(50% - 36px);white-space:normal}

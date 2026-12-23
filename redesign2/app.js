@@ -2017,18 +2017,23 @@ function compactTables(box) {
     const w = [...head.cells].map((c, i) => Math.max(c.offsetWidth, ...body.slice(0, 20).map(r => r.cells[i].offsetWidth)));
     const ni = [...body[0].cells].findIndex(c => c.classList.contains("name"));
     const si = [...head.cells].findIndex(c => c.classList.contains("asc") || c.classList.contains("desc"));
-    const keep = new Set(), btnW = 34;
+    const keep = [], btnW = 34;   // keep：依優先順序
     let used = btnW;
-    const add = i => { if (i >= 0 && i < n && !keep.has(i) && (used + w[i] <= avail || keep.size < 2)) { keep.add(i); used += w[i]; } };
+    const add = i => { if (i >= 0 && i < n && !keep.includes(i) && (used + w[i] <= avail || keep.length < 2)) { keep.push(i); used += w[i]; } };
     if (ni >= 0) { for (let i = 0; i < ni; i++) if (w[i] < 48) add(i); add(ni); } else add(0);
     add(si);
+    // 每組法人欄的第一欄（例如「當日」）是這張表的重點
+    [...head.cells].forEach((c, i) => { if (c.classList.contains("gl")) add(i); });
     for (let i = 0; i < n; i++) add(i);
-    const hide = [...Array(n).keys()].filter(i => !keep.has(i));
-    if (!hide.length) return;
+    if (keep.length === n) return;
     t.dataset.cp = "1"; t.classList.add("cp");
-    const label = i => head.cells[i].textContent.trim();
     hr.slice(0, -1).forEach(r => r.classList.add("xh"));
-    [head, ...body].forEach(r => hide.forEach(i => r.cells[i].classList.add("xc")));
+    const rowsAll = [head, ...body];
+    const apply = () => rowsAll.forEach(r => [...r.cells].forEach((c, i) => c.classList.toggle("xc", i < n && !keep.includes(i))));
+    apply();
+    // 欄位收起後其他欄會變寬（原本換行的字變成一行）：還是太寬就再從優先順序最後面收一欄，最少留 2 欄
+    while (t.scrollWidth + btnW > avail + 1 && keep.length > 2) { keep.pop(); apply(); }
+    const hide = [...Array(n).keys()].filter(i => !keep.includes(i)), label = i => head.cells[i].textContent.trim();
     const th = document.createElement("th"); th.className = "xb"; th.setAttribute("aria-label", "展開"); head.appendChild(th);
     body.forEach(r => {
       const td = document.createElement("td"); td.className = "xb";
@@ -2038,7 +2043,7 @@ function compactTables(box) {
         const nx = r.nextElementSibling;
         if (nx?.classList.contains("xd")) { nx.remove(); b.textContent = "＋"; b.setAttribute("aria-expanded", "false"); return; }
         const d = document.createElement("tr"); d.className = "xd";
-        d.innerHTML = `<td colspan="${keep.size + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
+        d.innerHTML = `<td colspan="${keep.length + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
         r.after(d); b.textContent = "－"; b.setAttribute("aria-expanded", "true");
       };
       td.appendChild(b); r.appendChild(td);
@@ -2051,7 +2056,7 @@ function compactTables(box) {
       const td = document.createElement("td"); td.className = "xb"; r.appendChild(td);
     });
     const note = document.createElement("p"); note.className = "cpn";
-    note.textContent = `手機只顯示 ${keep.size} 欄；按每列右邊的 ＋ 看其餘 ${hide.length} 欄：${hide.map(label).join("、")}`;
+    note.textContent = `手機只顯示 ${keep.length} 欄；按每列右邊的 ＋ 看其餘 ${hide.length} 欄：${hide.map(label).join("、")}`;
     (t.closest(".sc") || t).before(note);
   });
 }
