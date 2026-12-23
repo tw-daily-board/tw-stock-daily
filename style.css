@@ -553,3 +553,6 @@ table.lvl td:first-child{white-space:nowrap}
 table.ft td.l,table.ft thead tr:first-child th.l{text-align:left}
 table.ft td.l{white-space:normal;min-width:7em}
 @media (max-width:760px){.mh{display:none}}
+/* 研究統計：樣本不足的列變淡；第二行小字放標準誤 */
+table.ft tr.few td{opacity:.5}
+table.ft .sm{font-size:12px}
