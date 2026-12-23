@@ -2555,8 +2555,9 @@ fetch("data/latest.json", { cache: "no-cache" })
 <script>
 { const note = t => `<p class="behind" style="margin:10px 14px;font-weight:600">⚠ ${t}</p>`;
   const om = NEW_TABS.map, os = NEW_TABS.stat;
-  NEW_TABS.map = () => note("預覽：「未來幾天的總經事件」是模擬資料（ForexFactory 週曆在製作環境連不到）；其餘是 12/23 的真實資料。") + om();
-  NEW_TABS.stat = () => note("預覽：這一頁的數字全部是模擬資料，只用來看版面；合併後第一個 21:00 融資班才會有真實統計。") + os(); }
+  const sim = '<span style="display:inline-block;background:#d92d20;color:#fff;border-radius:4px;padding:0 6px;margin-right:6px;font-size:12px;vertical-align:2px">模擬資料</span>';
+  NEW_TABS.map = () => note("預覽：「未來幾天的總經事件」是模擬資料（ForexFactory 週曆在製作環境連不到）；其餘是 12/23 的真實資料。") + om().replace('<h2 class="sec">未來幾天的總經事件', '<h2 class="sec">' + sim + '未來幾天的總經事件');
+  NEW_TABS.stat = () => note("預覽：這一頁的數字全部是模擬資料，只用來看版面；合併後第一個 21:00 融資班才會有真實統計。") + os().replace(/<h2 class="sec">/g, '<h2 class="sec">' + sim); }
 </script>
 </body>
 </html>
