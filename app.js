@@ -1905,12 +1905,16 @@ function homeItems(tr) {
   const fin = col("fin_amt"), fl = [...rows].reverse().find(r => r.fin_amt != null);
   if (fl) { const i = rows.indexOf(fl), p = rows.slice(0, i).reverse().find(r => r.fin_amt != null);
     items.push({ name: "融資餘額", go: "mgn", val: fl.fin_amt, chg: p ? fl.fin_amt - p.fin_amt : null, chgd: 2, chgu: "億", unit: "億", fmt: 0, date: fl.date, all: fin.filter(x => x != null) }); }
-  const fi = col("fi");
-  if (last.fi != null) items.push({ name: "外資現貨（上市）", go: "fi", val: last.fi, unit: "億", fmt: 2, signed: true, colored: true, date: last.date, all: fi.filter(x => x != null),
-    note: `20 日累計 ${sg2(fi.slice(-20).reduce((a, x) => a + (x ?? 0), 0), 0)} 億` });
-  if (last.vix != null) items.push({ name: "台指 VIX", go: "opt", val: last.vix, fmt: 2, date: last.date, all: col("vix").filter(x => x != null) });
-  if (last.index != null) items.push({ name: "加權指數", go: "mkt", val: last.index, fmt: 2, date: last.date, all: col("index").filter(x => x != null),
-    chg: last.change != null ? last.change / (last.index - last.change) * 100 : null, chgd: 2, chgu: "%" });
+  // 股票端各欄公布時間不同（例如外資買賣超、融資晚於指數）：各自用最後一筆有值的那天，日期跟著標
+  const lastOf = k => [...rows].reverse().find(r => r[k] != null);
+  const fr = lastOf("fi"), fi = col("fi").filter(x => x != null);
+  if (fr) items.push({ name: "外資現貨（上市）", go: "fi", val: fr.fi, unit: "億", fmt: 2, signed: true, colored: true, date: fr.date, all: fi,
+    note: `20 日累計 ${sg2(fi.slice(-20).reduce((a, x) => a + x, 0), 0)} 億` });
+  const vr = lastOf("vix");
+  if (vr) items.push({ name: "台指 VIX", go: "opt", val: vr.vix, fmt: 2, date: vr.date, all: col("vix").filter(x => x != null) });
+  const ir = lastOf("index");
+  if (ir) items.push({ name: "加權指數", go: "mkt", val: ir.index, fmt: 2, date: ir.date, all: col("index").filter(x => x != null),
+    chg: ir.change != null ? ir.change / (ir.index - ir.change) * 100 : null, chgd: 2, chgu: "%" });
   return items;
 }
 // 明天的 ±1σ／±2σ 與最近的選擇權價位排在同一條軌上（data/map.json）
@@ -1925,7 +1929,7 @@ function rail2(mp) {
   return `<a class="rail2" href="#map" aria-label="交易地圖"><span class="b2" style="left:${P(R.dn2)};width:calc(${P(R.up2)} - ${P(R.dn2)})"></span><span class="b1" style="left:${P(R.dn1)};width:calc(${P(R.up1)} - ${P(R.dn1)})"></span>
   ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<span class="tk" style="left:${P(v)}"></span><span class="rlb rbot" style="left:${P(v)}">${t}</span>`).join("")}
   ${lab.map(l => `<span class="tk o" style="left:${P(l.price)}"></span>`).join("")}
-  ${groups.map(g => `<span class="rlb rtop" style="left:${P(g.reduce((a, l) => a + l.price, 0) / g.length)}">${g.map(l => `${tag(l)} ${num(l.price)}`).join("・")}</span>`).join("")}
+  ${groups.map((g, i) => `<span class="rlb rtop${i % 2 ? " r2" : ""}" style="left:${P(g.reduce((a, l) => a + l.price, 0) / g.length)}">${g.map(l => `${tag(l)} ${num(l.price)}`).join("・")}</span>`).join("")}
   <span class="now" style="left:${P(mp.ref)}"></span><span class="nowl" style="left:${P(mp.ref)}">${num(mp.ref)}</span></a>`;
 }
 const pill2 = lean => lean == null ? `<span class="mute">—</span>` : lean > 0 ? `<span class="pl up">▲ 多</span>` : lean < 0 ? `<span class="pl down">▼ 空</span>` : `<span class="pl mid">● 中</span>`;
@@ -2017,18 +2021,23 @@ function compactTables(box) {
     const w = [...head.cells].map((c, i) => Math.max(c.offsetWidth, ...body.slice(0, 20).map(r => r.cells[i].offsetWidth)));
     const ni = [...body[0].cells].findIndex(c => c.classList.contains("name"));
     const si = [...head.cells].findIndex(c => c.classList.contains("asc") || c.classList.contains("desc"));
-    const keep = new Set(), btnW = 34;
+    const keep = [], btnW = 34;   // keep：依優先順序
     let used = btnW;
-    const add = i => { if (i >= 0 && i < n && !keep.has(i) && (used + w[i] <= avail || keep.size < 2)) { keep.add(i); used += w[i]; } };
+    const add = i => { if (i >= 0 && i < n && !keep.includes(i) && (used + w[i] <= avail || keep.length < 2)) { keep.push(i); used += w[i]; } };
     if (ni >= 0) { for (let i = 0; i < ni; i++) if (w[i] < 48) add(i); add(ni); } else add(0);
     add(si);
+    // 每組法人欄的第一欄（例如「當日」）是這張表的重點
+    [...head.cells].forEach((c, i) => { if (c.classList.contains("gl")) add(i); });
     for (let i = 0; i < n; i++) add(i);
-    const hide = [...Array(n).keys()].filter(i => !keep.has(i));
-    if (!hide.length) return;
+    if (keep.length === n) return;
     t.dataset.cp = "1"; t.classList.add("cp");
-    const label = i => head.cells[i].textContent.trim();
     hr.slice(0, -1).forEach(r => r.classList.add("xh"));
-    [head, ...body].forEach(r => hide.forEach(i => r.cells[i].classList.add("xc")));
+    const rowsAll = [head, ...body];
+    const apply = () => rowsAll.forEach(r => [...r.cells].forEach((c, i) => c.classList.toggle("xc", i < n && !keep.includes(i))));
+    apply();
+    // 欄位收起後其他欄會變寬（原本換行的字變成一行）：還是太寬就再從優先順序最後面收一欄，最少留 2 欄
+    while (t.scrollWidth + btnW > avail + 1 && keep.length > 2) { keep.pop(); apply(); }
+    const hide = [...Array(n).keys()].filter(i => !keep.includes(i)), label = i => head.cells[i].textContent.trim();
     const th = document.createElement("th"); th.className = "xb"; th.setAttribute("aria-label", "展開"); head.appendChild(th);
     body.forEach(r => {
       const td = document.createElement("td"); td.className = "xb";
@@ -2038,7 +2047,7 @@ function compactTables(box) {
         const nx = r.nextElementSibling;
         if (nx?.classList.contains("xd")) { nx.remove(); b.textContent = "＋"; b.setAttribute("aria-expanded", "false"); return; }
         const d = document.createElement("tr"); d.className = "xd";
-        d.innerHTML = `<td colspan="${keep.size + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
+        d.innerHTML = `<td colspan="${keep.length + 1}"><dl>${hide.map(i => `<dt>${esc(label(i))}</dt><dd class="${r.cells[i].className.replace("xc", "")}">${r.cells[i].innerHTML}</dd>`).join("")}</dl></td>`;
         r.after(d); b.textContent = "－"; b.setAttribute("aria-expanded", "true");
       };
       td.appendChild(b); r.appendChild(td);
@@ -2051,7 +2060,7 @@ function compactTables(box) {
       const td = document.createElement("td"); td.className = "xb"; r.appendChild(td);
     });
     const note = document.createElement("p"); note.className = "cpn";
-    note.textContent = `手機只顯示 ${keep.size} 欄；按每列右邊的 ＋ 看其餘 ${hide.length} 欄：${hide.map(label).join("、")}`;
+    note.textContent = `手機只顯示 ${keep.length} 欄；按每列右邊的 ＋ 看其餘 ${hide.length} 欄：${hide.map(label).join("、")}`;
     (t.closest(".sc") || t).before(note);
   });
 }
