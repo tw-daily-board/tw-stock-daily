@@ -1,0 +1,156 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方向 B 刻度（樣稿）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101318;--p1:#171b22;--p2:#1e232c;--line:#2a313c;--fg:#e8ebf0;--f2:#a3acb9;--f3:#6c7684;--up:#ff5a5f;--dn:#2fcf8b;--amb:#f5b942;--blu:#7cb2ff;--zone:#3a2a1d}
+*{box-sizing:border-box}html{background:var(--bg)}
+body{margin:0;color:var(--fg);font:14px/1.5 "IBM Plex Sans","Noto Sans TC",system-ui,sans-serif;padding-bottom:78px}
+.num,.mono{font-family:"IBM Plex Mono",monospace;font-feature-settings:"tnum"}
+.wrap{max-width:1180px;margin:0 auto;padding:0 14px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 8px}
+.top b{font-size:16px;font-weight:600;letter-spacing:.02em}.top b i{font-style:normal;color:var(--amb)}
+.st{font-size:11px;color:var(--f2);display:flex;gap:10px;align-items:center}
+.led{width:8px;height:8px;border-radius:50%;background:var(--dn);box-shadow:0 0 6px var(--dn);display:inline-block;margin-right:4px}.led.w{background:var(--amb);box-shadow:0 0 6px var(--amb)}
+.tabs{display:flex;gap:4px;background:var(--p1);padding:4px;border-radius:10px;margin:6px 0 14px}
+.tabs a{flex:1;text-align:center;padding:7px 0;border-radius:7px;color:var(--f2);text-decoration:none;font-size:13px}.tabs a.on{background:var(--p2);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.hero{background:var(--p1);border-radius:14px;padding:14px 14px 12px;border:1px solid var(--line)}
+.hero .l{font-size:12px;color:var(--f2)}.hero .px{font:600 38px/1.1 "IBM Plex Mono";letter-spacing:-.02em}
+.hero .ch{font:500 14px "IBM Plex Mono"}
+.hr{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.sig{display:grid;grid-template-columns:auto repeat(5,1fr);gap:3px;font-size:10px;color:var(--f3);align-items:center;margin-top:2px}
+.sig i{display:block;height:18px;border-radius:3px;font-style:normal;text-align:center;line-height:18px;font-size:11px}
+.sig .u{background:color-mix(in srgb,var(--up) 30%,transparent);color:var(--up)}.sig .d{background:color-mix(in srgb,var(--dn) 26%,transparent);color:var(--dn)}.sig .m{background:var(--p2);color:var(--f3)}.sig .x{background:transparent;border:1px dashed var(--line)}
+/* 區間條 */
+.band{position:relative;height:58px;margin:14px 2px 2px}
+.band .t{position:absolute;top:22px;left:0;right:0;height:10px;border-radius:5px;background:var(--p2)}
+.band .s2{position:absolute;top:22px;height:10px;background:#283040;border-radius:5px}.band .s1{position:absolute;top:22px;height:10px;background:#34405a}
+.band .m{position:absolute;top:16px;width:2px;height:22px;background:var(--blu);opacity:.8}
+.band .ml{position:absolute;top:40px;font-size:10px;color:var(--blu);transform:translateX(-50%);white-space:nowrap}
+.band .sl{position:absolute;top:0;font-size:10px;color:var(--f3);transform:translateX(-50%)}
+.band .me{position:absolute;top:14px;width:14px;height:26px;margin-left:-7px;border-radius:4px;background:var(--amb);box-shadow:0 0 0 3px var(--bg)}
+h2{font-size:12px;font-weight:500;color:var(--f2);letter-spacing:.08em;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-size:11px;color:var(--f3);letter-spacing:0}
+.note{font-size:11px;color:var(--f3);margin:6px 0}
+/* 刻度列 */
+.g{display:grid;grid-template-columns:1fr;gap:6px}
+.it{background:var(--p1);border:1px solid var(--line);border-radius:10px;padding:10px 12px 8px}
+.it .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.it .nm{font-size:13px}.it .nm small{color:var(--f3);font-size:11px;margin-left:6px}
+.it .v{font:600 17px "IBM Plex Mono"}.it .v small{font:400 11px "IBM Plex Mono";color:var(--f2);margin-left:6px}
+.sc{position:relative;height:22px;margin-top:6px}
+.sc .tr{position:absolute;left:0;right:0;top:10px;height:3px;background:var(--p2);border-radius:2px}
+.sc .z{position:absolute;top:6px;height:11px;background:var(--zone);border-radius:2px}
+.sc .tail{position:absolute;top:10px;height:3px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--amb) 70%,transparent))}
+.sc .pd{position:absolute;top:8px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:color-mix(in srgb,var(--amb) 45%,transparent)}
+.sc .dt{position:absolute;top:4px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:var(--amb);box-shadow:0 0 0 3px var(--p1)}
+.sc .pc{position:absolute;top:-2px;font:500 10px "IBM Plex Mono";color:var(--amb);transform:translateX(-50%)}
+.ends{display:flex;justify-content:space-between;font:400 10px "IBM Plex Mono";color:var(--f3)}
+.it.hot{border-color:color-mix(in srgb,var(--amb) 55%,var(--line))}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12px;background:var(--p2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--f2)}.chip b{color:var(--amb);font-family:"IBM Plex Mono";font-weight:500}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mini .it{padding:9px 11px}
+ol.tp{list-style:none;margin:0;padding:0}ol.tp li{display:flex;justify-content:space-between;padding:3px 0;font-size:13px}
+.sim{display:inline-block;background:#b42318;color:#fff;font:600 11px "Noto Sans TC";padding:1px 6px;border-radius:4px;margin-right:6px;letter-spacing:0}
+nav.bot{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 12px;font-size:11px}
+nav.bot a{color:var(--f3);text-decoration:none;text-align:center;min-width:56px}nav.bot a svg{display:block;margin:0 auto 2px;stroke:currentColor;fill:none;stroke-width:1.6}nav.bot a.on{color:var(--amb)}
+/* 距離條 */
+.dist{background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:6px 0}
+.dr{display:grid;grid-template-columns:64px 1fr 1fr 58px;align-items:center;gap:0;padding:5px 10px;font-size:12px}
+.dr .p{font:600 13px "IBM Plex Mono"}.dr .k{font-size:11px;color:var(--f2);grid-column:1/-1;margin-top:-2px}
+.dr .lf,.dr .rt{position:relative;height:12px}.dr .lf{border-right:1px solid var(--f3)}
+.dr .bar{position:absolute;top:2px;height:8px;border-radius:2px}
+.dr .lf .bar{right:0;background:color-mix(in srgb,var(--dn) 60%,transparent)}.dr .rt .bar{left:0;background:color-mix(in srgb,var(--up) 60%,transparent)}
+.dr .d{text-align:right;font:400 12px "IBM Plex Mono";color:var(--f2)}
+.dr.ref{background:color-mix(in srgb,var(--amb) 14%,transparent)}.dr.ref .p{color:var(--amb)}
+.dr.cl{box-shadow:inset 3px 0 0 var(--amb)}
+.tag{display:inline-block;font-size:10px;padding:0 5px;border-radius:3px;margin-right:4px;background:var(--p2);color:var(--f2)}.tag.o{color:var(--blu)}.tag.s{color:var(--amb)}
+@media(min-width:900px){.g{grid-template-columns:1fr 1fr 1fr}.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}nav.bot{display:none}body{padding-bottom:0}.tabs{max-width:560px}}
+</style></head><body><div class="wrap">
+<div class="top"><b>台股<i>・</i>刻度</b><div class="st"><span><i class="led"></i>期貨 12/23</span><span><i class="led w"></i>股票 12/22</span></div></div>
+<div class="tabs"><a href="#home" class="on">今日</a><a href="#map">交易地圖</a><a>研究統計</a></div>
+<div id="view"></div>
+<p class="note" style="margin:22px 0">樣稿 B「刻度」：數字是 12/23 的真實資料，標「模擬資料」的除外。只為了看版面，不是正式網站。</p></div>
+<nav class="bot">
+<a class="on" href="#home"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 15h14M5 15V9m5 6V5m5 10v-4"/></svg>今日</a>
+<a href="#map"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2v16M6 6h8M4 10h12M7 14h6"/></svg>地圖</a>
+<a><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="7" cy="8" r="3"/><circle cx="14" cy="11" r="2.5"/><path d="M2 17c1-3 3-4 5-4s4 1 5 3"/></svg>籌碼</a>
+<a><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>選股</a>
+<a><svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h12"/></svg>更多</a></nav>
+<script>const D={"map": {"generated_at": "2026-12-23T17:38:36+08:00", "fut_date": "2026-12-23", "month": "202701", "ref": 37364.0, "ref_label": "台指01 日盤收（2026-12-23）", "night": null, "range": {"vix": 37.42, "vix_date": "2026-12-22", "sigma_pct": 2.36, "sigma_pts": 881, "up1": 38245, "dn1": 36483, "up2": 39126, "dn2": 35602, "hit": {"n": 59, "within": 36, "pct": 61.0, "lo": 48.3, "hi": 72.4, "from": "2026-09-23", "to": "2026-12-22"}}, "basis": {"date": "2026-12-23", "near": {"name": "台指01", "close": 37364.0}, "far": {"name": "台指02", "close": 37528.0}, "index": 37271.13, "basis": 92.9, "spread": 164.0, "settle": "2027-01-20", "days_to_settle": 28, "hist": [{"date": "2026-11-23", "near": "台指12", "basis": -152.9, "spread": 127.0}, {"date": "2026-11-24", "near": "台指12", "basis": 201.7, "spread": 140.0}, {"date": "2026-11-25", "near": "台指12", "basis": -72.4, "spread": 96.0}, {"date": "2026-11-26", "near": "台指12", "basis": 340.2, "spread": 110.0}, {"date": "2026-11-27", "near": "台指12", "basis": 41.9, "spread": 116.0}, {"date": "2026-11-30", "near": "台指12", "basis": 130.4, "spread": 101.0}, {"date": "2026-12-01", "near": "台指12", "basis": -4.0, "spread": 114.0}, {"date": "2026-12-02", "near": "台指12", "basis": -135.0, "spread": 120.0}, {"date": "2026-12-03", "near": "台指12", "basis": -21.1, "spread": 109.0}, {"date": "2026-12-04", "near": "台指12", "basis": -281.5, "spread": 105.0}, {"date": "2026-12-07", "near": "台指12", "basis": 24.7, "spread": 104.0}, {"date": "2026-12-08", "near": "台指12", "basis": 66.2, "spread": 138.0}, {"date": "2026-12-09", "near": "台指12", "basis": -9.3, "spread": 134.0}, {"date": "2026-12-10", "near": "台指12", "basis": 87.9, "spread": 150.0}, {"date": "2026-12-11", "near": "台指12", "basis": -292.4, "spread": 151.0}, {"date": "2026-12-14", "near": "台指12", "basis": 75.8, "spread": 162.0}, {"date": "2026-12-15", "near": "台指12", "basis": -118.1, "spread": 157.0}, {"date": "2026-12-16", "near": "台指01", "basis": 47.5, "spread": null}, {"date": "2026-12-17", "near": "台指01", "basis": 269.8, "spread": 114.0}, {"date": "2026-12-18", "near": "台指01", "basis": 291.6, "spread": 174.0}, {"date": "2026-12-21", "near": "台指01", "basis": 371.3, "spread": 130.0}, {"date": "2026-12-22", "near": "台指01", "basis": 258.5, "spread": 167.0}, {"date": "2026-12-23", "near": "台指01", "basis": 92.9, "spread": 164.0}], "note": "台指期日盤 13:45 收盤、加權指數 13:30 收盤，單日基差含這 15 分鐘的走勢，看趨勢比看單日準"}, "maxpain": [{"code": "202612F4", "exp": "2026-12-28", "strike": 36900, "kind": "週選", "oi": 45810}, {"code": "202612W5", "exp": "2026-12-30", "strike": 36800, "kind": "週選", "oi": 12371}, {"code": "202701F1", "exp": "2027-01-04", "strike": 37650, "kind": "週選", "oi": 951}], "levels": [{"price": 39126, "label": "+2σ", "kind": "sigma", "dist": 1762, "dist_pct": 4.72, "cluster": 0}, {"price": 38245, "label": "+1σ", "kind": "sigma", "dist": 881, "dist_pct": 2.36, "cluster": 0}, {"price": 38000, "label": "整數關卡", "kind": "round", "dist": 636, "dist_pct": 1.7, "cluster": 0}, {"price": 37900, "label": "壓力2（買權 3,617 口）", "kind": "opt", "dist": 536, "dist_pct": 1.43, "cluster": 0}, {"price": 37700, "label": "壓力1（買權 3,629 口）", "kind": "opt", "dist": 336, "dist_pct": 0.9, "cluster": 0}, {"price": 37500, "label": "整數關卡", "kind": "round", "dist": 136, "dist_pct": 0.36, "cluster": 0}, {"price": 37364, "label": "結算價", "kind": "day", "dist": 0, "dist_pct": 0.0, "cluster": 0}, {"price": 37000, "label": "支撐3（賣權 1,287 口）", "kind": "opt", "dist": -364, "dist_pct": -0.97, "cluster": 1}, {"price": 37000, "label": "整數關卡", "kind": "round", "dist": -364, "dist_pct": -0.97, "cluster": 1}, {"price": 36900, "label": "最大痛點（12/28）", "kind": "pain", "dist": -464, "dist_pct": -1.24, "cluster": 0}, {"price": 36500, "label": "整數關卡", "kind": "round", "dist": -864, "dist_pct": -2.31, "cluster": 1}, {"price": 36483, "label": "−1σ", "kind": "sigma", "dist": -881, "dist_pct": -2.36, "cluster": 1}, {"price": 36000, "label": "支撐2（賣權 1,506 口）", "kind": "opt", "dist": -1364, "dist_pct": -3.65, "cluster": 0}, {"price": 35602, "label": "−2σ", "kind": "sigma", "dist": -1762, "dist_pct": -4.72, "cluster": 0}], "calendar": {"updated_at": "2026-12-23T17:38:36+08:00", "source": "ForexFactory 週曆（非官方）", "events": [{"at": "2026-12-24T21:30+08:00", "country": "USD", "cc": "美", "title": "Unemployment Claims", "impact": "高", "forecast": null, "previous": "224K"}, {"at": "2026-12-25T07:50+08:00", "country": "JPY", "cc": "日", "title": "BOJ Summary of Opinions", "impact": "中", "forecast": null, "previous": null}]}}, "items": [{"key": "idx", "name": "加權指數", "val": 38667.49, "unit": "", "chg": -2.16, "chgu": "%", "lo": 36033.29, "hi": 49822.55, "mean20": 39032.69, "pct": 20, "spark": [38195.43, 39151.81, 39308.08, 41119.55, 41540.04, 41252.01, 42043.09, 40963.46, 38886.28, 38976.81, 38633.29, 38880.12, 36814.39, 37028.17, 36102.06, 36866.52, 38267.23, 38437.38, 39520.69, 38667.49], "fmt": 2, "date": "12/22", "note": ""}, {"key": "fi", "name": "外資現貨（上市）", "val": -158.11, "unit": "億", "chg": null, "chgu": "", "lo": -3025.55, "hi": 718.97, "mean20": -120.77, "pct": 57, "spark": [-1236.55, -491.81, -296.28, 342.55, 17.61, -2.67, 343.77, -412.18, -107.07, -249.46, -357.31, -82.98, -501.88, 249.07, -89.77, 0.56, -96.22, 207.71, 505.59, -158.11], "fmt": 2, "date": "12/22", "note": "20 日累計 -2,415 億"}, {"key": "fioi", "name": "外資台指期淨未平倉", "val": -98603, "unit": "口", "chg": 6563, "chgu": "口", "lo": -110584, "hi": -77004, "mean20": -102181.45, "pct": 42, "spark": [-106275, -107503, -109983, -110584, -108075, -106688, -103586, -96978, -97085, -97463, -100001, -96653, -91932, -93429, -99571, -101935, -104631, -107488, -105166, -98603], "fmt": 0, "date": "12/23", "note": ""}, {"key": "mtx", "name": "小台散戶多空比", "val": 11.69, "unit": "%", "chg": -12.88, "chgu": "點", "lo": -20.32, "hi": 33.81, "mean20": -2.81, "pct": 43, "spark": [-2.56, -10.96, -15.78, -13.71, -20.32, -16.7, -11.53, -14.99, -12.05, -15.75, -11.16, -9.94, -12.95, -3.5, 14.88, 20.09, 23.09, 21.47, 24.57, 11.69], "fmt": 2, "date": "12/23", "note": ""}, {"key": "fin", "name": "融資餘額", "val": 5565.93, "unit": "億", "chg": 10.83, "chgu": "億", "lo": 5466.37, "hi": 8816.77, "mean20": 5594.32, "pct": 13, "spark": [5620.16, 5641.72, 5601.76, 5611.9, 5650.64, 5654.26, 5717.46, 5706.14, 5601.89, 5613.75, 5627.67, 5676.81, 5554.82, 5495.03, 5466.37, 5475.57, 5537.15, 5512.19, 5555.1, 5565.93], "fmt": 0, "date": "12/22", "note": ""}, {"key": "vix", "name": "台指 VIX", "val": 37.42, "unit": "", "chg": null, "chgu": "", "lo": 21.81, "hi": 58.38, "mean20": 43.07, "pct": 48, "spark": [58.38, 55.18, 51.94, 44.28, 42.46, 42.01, 39.96, 42.77, 46.12, 43.41, 42.59, 40.6, 42.69, 40.1, 40.49, 39.11, 37.58, 37.52, 36.73, 37.42], "fmt": 2, "date": "12/22", "note": ""}, {"key": "pc", "name": "P/C 未平倉比", "val": 61.35, "unit": "%", "chg": null, "chgu": "", "lo": 30.05, "hi": 95.47, "mean20": 54.62, "pct": 53, "spark": [39.84, 52.53, 46.67, 60.44, 72.42, 57.11, 71.83, 57.9, 54.86, 50.57, 52.61, 54.83, 55.75, 60.67, 58.52, 33.66, 56.87, 38.01, 56.04, 61.35], "fmt": 1, "date": "12/22", "note": ""}, {"key": "val", "name": "成交金額", "val": 7313.93, "unit": "億", "chg": null, "chgu": "", "lo": 4325.6, "hi": 14357.55, "mean20": 8066.33, "pct": 17, "spark": [12297.62, 8453.37, 6946.61, 10444.33, 10428.33, 10224.53, 7834.12, 8833.72, 6914.08, 6299.35, 5667.31, 6063.75, 6196.79, 6390.77, 6280.26, 8955.45, 7648.65, 10597.04, 7536.53, 7313.93], "fmt": 0, "date": "12/22", "note": ""}, {"key": "net", "name": "騰落（上漲－下跌）", "val": -79, "unit": "家", "chg": null, "chgu": "", "lo": -1808, "hi": 1833, "mean20": 55.1, "pct": 58, "spark": [-1702, 1397, -375, 1108, 805, -1019, 1368, -693, -1466, 1042, -590, 1181, -1590, -534, -993, 761, 1238, 164, 1079, -79], "fmt": 0, "date": "12/22", "note": "上漲 833・下跌 912"}], "dates": ["2026-09-23", "2026-09-24", "2026-09-29", "2026-09-30", "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22"], "night": {"code": "TX", "name": "臺股期貨", "month": "202701", "open": 38867.0, "high": 38896.0, "low": 38053.0, "close": 38592.0, "change": -334.0, "pct": -0.86, "volume": 32342}, "world": [{"group": "美股指數", "sym": "^GSPC", "name": "S&P 500", "dec": 2, "close": 7318.07, "prev": 7349.16, "change": -31.09, "pct": -0.42, "live": false, "date": "2026-12-22", "time": "12-23 05:36", "src": "Yahoo"}, {"group": "美股指數", "sym": "^IXIC", "name": "那斯達克", "dec": 2, "close": 24745.98, "prev": 25017.28, "change": -271.3, "pct": -1.08, "live": false, "date": "2026-12-22", "time": "12-23 06:15", "src": "Yahoo"}, {"group": "美股指數", "sym": "^SOX", "name": "費城半導體", "dec": 2, "close": 9662.63, "prev": 10125.62, "change": -462.99, "pct": -4.57, "live": false, "date": "2026-12-22", "time": "12-23 06:15", "src": "Yahoo"}], "signal": {"short": "多空互見", "mid": "多空互見", "rows": [["現貨籌碼", "空", "空"], ["期權籌碼", "多", "中"], ["市場廣度", "多", "多"], ["情緒槓桿", "空", "中"], ["指數位置", "空", ""]]}, "opt": {"exp": "12/28（一）週選", "res": [37700, 37900, 42800], "sup": [32400, 36000, 37000], "pc": 54.7}, "fi_top": {"buy": [["華南金", 115246], ["中信金", 99682], ["兆豐金", 83777]], "sell": [["聯電", -25166], ["台塑化", -24424], ["大聯大", -16439]]}, "events": {"news": 163, "hot": 37, "exdiv": "12/24 1 檔", "settle": "12/28"}, "sbl": {"chg": -13768, "bal": 14648710, "top": ["元大台灣50", "台玻", "群創"]}};
+
+// 樣稿共用工具（不是正式程式）
+const $ = (s, el = document) => el.querySelector(s);
+const nf = (v, d = 0) => v == null ? "-" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sg = (v, d = 0) => v == null ? "-" : (v > 0 ? "+" : v < 0 ? "−" : "±") + nf(Math.abs(v), d);
+const cl = v => v > 0 ? "up" : v < 0 ? "dn" : "";
+const arrow = v => v > 0 ? "▲" : v < 0 ? "▼" : "";
+const I = k => D.items.find(x => x.key === k);
+function spark(arr, w = 96, h = 28, opt = {}) {
+  const lo = Math.min(...arr), hi = Math.max(...arr), n = arr.length;
+  const X = i => (i / (n - 1)) * (w - 4) + 2, Y = v => h - 3 - ((v - lo) / (hi - lo || 1)) * (h - 6);
+  const pts = arr.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const zero = lo < 0 && hi > 0 ? `<line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" class="zl"/>` : "";
+  return `<svg class="spk" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${zero}<polyline points="${pts}" fill="none"/><circle cx="${X(n - 1)}" cy="${Y(arr[n - 1])}" r="2.6"/></svg>`;
+}
+const SIM = '<span class="sim">模擬資料</span>';
+</script>
+<script>
+const M = D.map, R = M.range;
+function band() {
+  const lo = R.dn2 - 200, hi = R.up2 + 200, P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  const marks = [[37900, "壓 37.9k"], [37000, "撐 37k"], [36900, "痛 36.9k"]];
+  return `<div class="band"><div class="t"></div><div class="s2" style="left:${P(R.dn2)};width:calc(${P(R.up2)} - ${P(R.dn2)})"></div><div class="s1" style="left:${P(R.dn1)};width:calc(${P(R.up1)} - ${P(R.dn1)})"></div>
+  ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<div class="sl" style="left:${P(v)}">${t}</div>`).join("")}
+  ${marks.map(([v, t], i) => `<div class="m" style="left:${P(v)}"></div><div class="ml" style="left:${P(v)};top:${40 + (i === 2 ? 10 : 0)}px">${t}</div>`).join("")}
+  <div class="me" style="left:${P(M.ref)}"></div></div>`;
+}
+function rank(s, v) { return Math.round(100 * s.filter(x => x <= v).length / s.length); }
+function strip(k) {
+  const x = I(k), P = p => p + "%";
+  // 前 4 天在同一個 60 日區間裡的位置（看這幾天往哪邊走）
+  const s60 = x.spark, prev = x.spark.slice(-5, -1).map(v => Math.round((v - x.lo) / (x.hi - x.lo) * 100));
+  const pos = Math.round((x.val - x.lo) / (x.hi - x.lo) * 100);
+  const chg = x.chg != null ? `<small class="${cl(x.chg)}">${arrow(x.chg)}${sg(x.chg, x.chgu === "%" || x.chgu === "點" ? 2 : x.fmt)}${x.chgu === "%" ? "%" : x.chgu}</small>` : "";
+  const v = (x.key === "fi" || x.key === "fioi" || x.key === "mtx" || x.key === "net" ? sg(x.val, x.fmt) : nf(x.val, x.fmt)) + (x.unit === "%" ? "%" : x.unit ? `<small>${x.unit}</small>` : "");
+  const hot = x.pct <= 15 || x.pct >= 85;
+  return `<div class="it ${hot ? "hot" : ""}"><div class="h"><span class="nm">${x.name}<small>${x.date}</small></span><span class="v ${x.key === "fi" || x.key === "net" ? cl(x.val) : ""}">${v}${chg}</span></div>
+  <div class="sc"><div class="tr"></div><div class="z" style="left:0;width:10%"></div><div class="z" style="left:90%;width:10%"></div>
+  ${prev.map(p => `<div class="pd" style="left:${P(p)}"></div>`).join("")}<div class="dt" style="left:${P(pos)}"></div></div>
+  <div class="ends"><span>${nf(x.lo, x.fmt > 1 ? 1 : x.fmt)}</span><span>第 ${x.pct} 百分位</span><span>${nf(x.hi, x.fmt > 1 ? 1 : x.fmt)}</span></div></div>`;
+}
+const sq = t => t === "多" ? `<i class="u">▲</i>` : t === "空" ? `<i class="d">▼</i>` : t ? `<i class="m">●</i>` : `<i class="x"></i>`;
+function home() {
+  const near = D.items.slice().sort((a, b) => Math.min(a.pct, 100 - a.pct) - Math.min(b.pct, 100 - b.pct)).slice(0, 3);
+  return `<div class="cols"><div><div class="hero"><div class="hr"><div><div class="l">台指期 01 日盤收・12/23</div><div class="px">37,364</div></div>
+  <div style="text-align:right"><div class="l">明天 ±1σ</div><div class="ch">±881 點</div><div class="l mono">36,483–38,245</div></div></div>${band()}
+  <div class="sig" style="margin-top:12px"><span>短線</span>${D.signal.rows.map(r => sq(r[1])).join("")}<span>中期</span>${D.signal.rows.map(r => sq(r[2])).join("")}<span></span>${D.signal.rows.map(r => `<span style="text-align:center">${r[0].slice(0, 2)}</span>`).join("")}</div>
+  <div class="note">綜合判讀：短線、中期都是多空互見。</div></div>
+  <h2>離 60 日極端最近<small>前後 10% 才算極端</small></h2><div class="chips">${near.map(x => `<span class="chip">${x.name.replace(/（.*/, "")} <b>${x.pct}</b></span>`).join("")}<span class="chip">今天沒有數字進入極端區</span></div>
+  <h2>夜盤與美股<small>12/23 07:15</small></h2><div class="mini"><div class="it"><div class="nm">台指期夜盤</div><div class="v">${nf(D.night.close)} <small class="dn">▼${D.night.pct}%</small></div></div>${D.world.slice(1).map(w => `<div class="it"><div class="nm">${w.name}</div><div class="v ${cl(w.pct)}" style="font-size:15px">${arrow(w.pct)} ${sg(w.pct, 2)}%</div></div>`).join("")}<div class="it"><div class="nm">${SIM}下個高重要度事件</div><div class="v" style="font-size:14px">12/24 21:30</div></div></div></div>
+  <div><h2>每個數字放在自己的 60 日區間<small>黃點＝今天，淡點＝前 4 天</small></h2><div class="g">${["fioi", "mtx", "fin", "fi", "vix", "pc", "val", "net", "idx"].map(strip).join("")}</div>
+  <p class="note">橫條左端＝近 60 個交易日最小值，右端＝最大值；兩端深色區是前後 10%。百分位依近 60 日計算。</p></div></div>`;
+}
+function map() {
+  const L = M.levels.slice().sort((a, b) => b.price - a.price), max = Math.max(...L.map(l => Math.abs(l.price - M.ref)));
+  const rows = [];
+  let refDone = false;
+  for (const l of L) {
+    if (!refDone && l.price < M.ref) { rows.push(`<div class="dr ref"><span class="p">${nf(M.ref)}</span><span class="lf"></span><span class="rt"></span><span class="d">收盤</span></div>`); refDone = true; }
+    if (l.kind === "day") continue;
+    const d = l.price - M.ref, w = (Math.abs(d) / max * 100).toFixed(1) + "%";
+    const tag = l.kind === "opt" ? `<span class="tag o">選擇權</span>` : l.kind === "pain" ? `<span class="tag o">痛點</span>` : l.kind === "sigma" ? `<span class="tag s">σ</span>` : `<span class="tag">整數</span>`;
+    rows.push(`<div class="dr ${l.cluster ? "cl" : ""}"><span class="p">${nf(l.price)}</span><span class="lf">${d < 0 ? `<i class="bar" style="width:${w}"></i>` : ""}</span><span class="rt">${d > 0 ? `<i class="bar" style="width:${w}"></i>` : ""}</span><span class="d">${sg(d)}</span><span class="k">${tag}${l.label.replace("整數關卡", "")}</span></div>`);
+  }
+  const b = M.basis, h = R.hit;
+  return `<div class="cols"><div><div class="hero"><div class="hr"><div><div class="l">參考價・台指期 01 日盤收</div><div class="px">37,364</div></div><div style="text-align:right"><div class="l">VIX 37.42 → ±1σ</div><div class="ch">±881</div></div></div>${band()}
+  <div class="note">近 ${h.n} 日收盤落在前一天 ±1σ 內 ${h.within} 天（${h.pct}%），95% 信賴區間 ${h.lo}～${h.hi}%（Wilson 法），理論值 68%。</div></div>
+  <h2>價位離收盤多遠<small>左綠＝下方，右紅＝上方；黃邊＝密集區</small></h2><div class="dist">${rows.join("")}</div></div>
+  <div><h2>基差・價差</h2><div class="mini"><div class="it"><div class="nm">基差</div><div class="v up">+${b.basis}</div>${spark(b.hist.map(x => x.basis), 140, 34)}</div><div class="it"><div class="nm">近遠月價差</div><div class="v">+${b.spread}</div>${spark(b.hist.map(x => x.spread), 140, 34)}</div></div>
+  <h2>各到期最大痛點</h2><div class="it"><ol class="tp">${M.maxpain.map(p => `<li><span>${p.exp.slice(5).replace("-", "/")} ${p.kind}</span><span class="mono">${nf(p.strike)} <span style="color:var(--f3)">${sg(p.strike - M.ref)}</span></span></li>`).join("")}</ol></div>
+  <h2><span>${SIM}總經事件</span></h2><div class="it"><ol class="tp">${M.calendar.events.map(e => `<li><span class="mono">${e.at.slice(5, 16).replace("T", " ")}</span><span>${e.cc}・${e.title}（${e.impact}）</span></li>`).join("")}</ol></div></div></div>`;
+}
+function go() { const h = location.hash.slice(1) || "home"; $("#view").innerHTML = h === "map" ? map() : home(); document.querySelectorAll("nav a,.tabs a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + h)); }
+addEventListener("hashchange", go); go();
+</script>
+<style>.spk polyline{stroke:var(--blu);stroke-width:1.5}.spk circle{fill:var(--amb)}.spk .zl{stroke:var(--line);stroke-dasharray:2 2}</style>
+</body></html>
