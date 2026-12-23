@@ -559,6 +559,12 @@ table.ft td span.ldot{display:inline-block}
 /* 今日交易地圖 */
 table.lvl tr.lvref td{background:var(--hl, rgba(36,87,214,.08));font-weight:600}
 table.lvl td:first-child{white-space:nowrap}
+table.ft td.l,table.ft thead tr:first-child th.l{text-align:left}
+table.ft td.l{white-space:normal;min-width:7em}
+@media (max-width:760px){.mh{display:none}}
+/* 研究統計：樣本不足的列變淡；第二行小字放標準誤 */
+table.ft tr.few td{opacity:.5}
+table.ft .sm{font-size:12px}
 
 </style>
 </head>
@@ -2164,15 +2170,15 @@ function renderMap() {
   const hit = r?.hit;
   const rng = r ? `<div class="sr vs">
       <div><h3>參考價</h3><p class="big">${num(ref)}</p><p class="mute">${esc(m.ref_label)}</p></div>
-      <div><h3>預期一天 ±1σ</h3><p class="big">±${num(r.sigma_pts)} 點</p><p class="mute">${num(r.dn1)}～${num(r.up1)}（±${num(r.sigma_pct, 2)}%）・台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）</p></div>
-      <div><h3>±2σ</h3><p class="big">${num(r.dn2)}～${num(r.up2)}</p><p class="mute">${hit ? `近 ${hit.n} 日實際落在 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，標準誤 ${num(hit.se, 1)} 個百分點）；常態分布理論值約 68%` : "樣本不足"}</p></div>
-    </div>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
+      <div><h3>預期一天 ±1σ</h3><p class="big">±${num(r.sigma_pts)} 點</p><p class="mute">${num(r.dn1)}～${num(r.up1)}（±${num(r.sigma_pct, 2)}%）</p></div>
+      <div><h3>±2σ</h3><p class="big">±${num(r.sigma_pts * 2)} 點</p><p class="mute">${num(r.dn2)}～${num(r.up2)}</p></div>
+    </div><p class="fn">±1σ＝台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）÷√252 換成一天的標準差。${hit ? `近 ${hit.n} 日加權指數收盤實際落在前一天 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，標準誤 ${num(hit.se, 1)} 個百分點），常態分布理論值約 68%。` : "命中率樣本不足。"}</p>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
   // 2 價位地圖
   const rows = m.levels.map(x => {
     const isRef = ref != null && Math.round(ref) === x.price;
-    return `<tr class="${isRef ? "lvref" : ""}"><td><b>${num(x.price)}</b></td><td>${esc(x.label)}${x.cluster ? ' <span class="gtag gs">密集</span>' : ""}</td><td class="mute">${LV_KIND[x.kind] || ""}</td><td class="${cls(x.dist)}">${x.dist ? sg(x.dist) : "0"}</td><td class="${cls(x.dist)} hm">${sg(x.dist_pct, 2)}%</td></tr>`;
+    return `<tr class="${isRef ? "lvref" : ""}"><td><b>${num(x.price)}</b></td><td class="l">${esc(x.label)}${x.cluster ? ' <span class="gtag gs">密集</span>' : ""}</td><td class="mute l mh">${LV_KIND[x.kind] || ""}</td><td class="${cls(x.dist)}">${x.dist ? sg(x.dist) : "0"}</td><td class="${cls(x.dist)} mh">${sg(x.dist_pct, 2)}%</td></tr>`;
   });
-  const lv = `<div class="sc"><table class="ft lvl"><thead><tr><th>價位</th><th>來源</th><th>類別</th><th>距參考價</th><th class="hm">%</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+  const lv = `<div class="sc"><table class="ft lvl"><thead><tr><th>價位</th><th class="l">來源</th><th class="l mh">類別</th><th>距參考價</th><th class="mh">%</th></tr></thead><tbody>${rows.join("")}</tbody></table>
     <p class="fn">依價位由高到低。日盤高低收與結算價是近月台指期（${m.month || "-"}）${m.night ? "；夜盤高低是接在這個日盤之後的夜盤" : "；夜盤還沒開或還沒公布（早上 07:15 更新後會列入）"}。壓力／支撐取最近到期系列未平倉最大的買權／賣權履約價（同選擇權支撐壓力頁）；最大痛點是最近系列讓買方到期總價值最小的結算價；整數關卡每 ${num(500)} 點。「密集」：${num(60)} 點內還有其他種類的價位。超過 ±3σ 的價位不列。全部依固定規則計算，不是預測。</p></div>`;
   // 3 基差與價差
   const bh = b?.hist || [];
@@ -2182,14 +2188,14 @@ function renderMap() {
       <div><h3>距近月結算</h3><p class="big">${b.days_to_settle == null ? "-" : b.days_to_settle + " 天"}</p><p class="mute">${b.settle ? mdw(b.settle) + " 結算；接近結算日基差會收斂到 0" : ""}</p></div>
     </div><p class="fn">${esc(b.note)}。走勢圖為近 ${bh.length} 個交易日（每日存檔最多保留約 30 天）。</p>` : "";
   // 4 最大痛點
-  const mp = m.maxpain?.length ? `<div class="sc"><table class="ft"><thead><tr><th>到期</th><th>最大痛點</th><th>距參考價</th><th class="hm">總未平倉</th></tr></thead><tbody>${m.maxpain.map(x =>
-    `<tr><td>${mdw(x.exp)}${x.kind}</td><td><b>${num(x.strike)}</b></td><td class="${cls(x.strike - ref)}">${ref == null || x.strike == null ? "-" : sg(Math.round(x.strike - ref))}</td><td class="hm">${num(x.oi)} 口</td></tr>`).join("")}</tbody></table>
+  const mp = m.maxpain?.length ? `<div class="sc"><table class="ft"><thead><tr><th>到期</th><th>最大痛點</th><th>距參考價</th><th class="mh">總未平倉</th></tr></thead><tbody>${m.maxpain.map(x =>
+    `<tr><td>${mdw(x.exp)}${x.kind}</td><td><b>${num(x.strike)}</b></td><td class="${cls(x.strike - ref)}">${ref == null || x.strike == null ? "-" : sg(Math.round(x.strike - ref))}</td><td class="mh">${num(x.oi)} 口</td></tr>`).join("")}</tbody></table>
     <p class="fn">最大痛點＝讓買方到期總價值（各履約價未平倉口數 × 價內點數）最小的結算價，常被當成賣方希望的結算位置。未平倉少的遠期系列參考性低；這是描述性的計算，沒有驗證過預測力。</p></div>` : "";
   // 5 總經事件
   const c = m.calendar;
-  const ev = c?.events?.length ? `<div class="sc"><table class="ft"><thead><tr><th>台北時間</th><th>事件</th><th>重要度</th><th class="hm">預估／前值</th></tr></thead><tbody>${c.events.map(e => {
+  const ev = c?.events?.length ? `<div class="sc"><table class="ft"><thead><tr><th>台北時間</th><th class="l">事件</th><th>重要度</th><th class="mh">預估／前值</th></tr></thead><tbody>${c.events.map(e => {
     const t = e.at.replace("T", " ").slice(5, 16), past = new Date(e.at) < Date.now();
-    return `<tr class="${past ? "mute" : ""}"><td>${t}</td><td>${e.cc}・${esc(e.title)}</td><td class="${e.impact === "高" ? "up" : ""}">${e.impact}</td><td class="hm">${esc(e.forecast ?? "-")}／${esc(e.previous ?? "-")}</td></tr>`;
+    return `<tr class="${past ? "mute" : ""}"><td>${t}</td><td class="l">${e.cc}・${esc(e.title)}</td><td class="${e.impact === "高" ? "up" : ""}">${e.impact}</td><td class="mh">${esc(e.forecast ?? "-")}／${esc(e.previous ?? "-")}</td></tr>`;
   }).join("")}</tbody></table>
     <p class="fn">來源：${esc(c.source)}，更新 ${c.updated_at.replace("T", " ").slice(5, 16)}。只列美、日、中、歐的高／中重要度事件（過去 12 小時到未來 7 天，週曆只提供本週）；灰色為已公布。台灣央行理監事會不在這個週曆裡。</p></div>`
     : `<p class="mute">${c ? "這段期間沒有高／中重要度事件。" : "總經行事曆尚未產生。"}</p>`;
@@ -2206,31 +2212,35 @@ function renderStats() {
   const st = need("stats", ["stat"]);
   if (!st) return '<div class="empty">載入中…</div>';
   if (st.error) return '<div class="empty">研究統計尚未產生，下一班排程會自動補上。</div>';
-  const few = x => x && !x.enough ? ' <span class="gtag gs">樣本不足</span>' : "";
-  const pm = (x, d = 2, u = "%") => x ? `${sg(x.mean, d)}${u}${x.se != null ? ` ±${num(x.se, d)}` : ""}` : "-";
-  const pr = x => x ? `${num(x.pct, 1)}% ±${num(x.se, 1)}（${x.k}/${x.n}）` : "-";
+  // 樣本不足（n < min_n）的列整列變淡，不另外加標籤（手機上太擠）
+  const few = x => x && !x.enough ? "few" : "";
+  const sub = t => `<br><span class="mute sm">${t}</span>`;
+  const pm = (x, d = 2, u = "%") => x ? `${sg(x.mean, d)}${u}${x.se != null ? sub(`±${num(x.se, d)}`) : ""}` : "-";
+  const pr = x => x ? `${num(x.pct, 1)}%${sub(`±${num(x.se, 1)}・${x.k}/${x.n}`)}` : "-";
+  const fewNote = `<p class="fn">淡色列＝樣本不足（n 少於 ${st.min_n}），先別當真。</p>`;
   const fn = t => `<p class="fn">${t}</p>`;
   const sig = st.signals, g = st.gaps, nu = st.night_us, fc = st.foreign_cost;
   // 1 綜合訊號命中率
-  const vrows = (sig?.verdicts || []).map(v => `<tr><td>${esc(v.verdict)}${few(v)}</td><td>${v.n}</td><td class="${cls(v.mean)}">${pm(v)}</td><td>${pr(v.up)}</td></tr>`);
+  const vrows = (sig?.verdicts || []).map(v => `<tr class="${few(v)}"><td>${esc(v.verdict)}</td><td>${v.n}</td><td class="${cls(v.mean)}">${pm(v)}</td><td>${pr(v.up)}</td></tr>`);
   const base = sig?.baseline;
-  const irows = (sig?.items || []).filter(x => x.term === "short").map(x => `<tr><td>${esc(x.name)}${few(x.hit)}</td><td class="${cls(x.bull?.mean)}">${x.bull ? `${pm(x.bull)}（${x.bull.n}）` : "-"}</td><td class="${cls(x.bear?.mean)}">${x.bear ? `${pm(x.bear)}（${x.bear.n}）` : "-"}</td><td>${pr(x.hit)}</td></tr>`);
+  const side = x => x ? `${sg(x.mean, 2)}%${sub(`${x.se != null ? `±${num(x.se, 2)}・` : ""}n=${x.n}`)}` : "-";
+  const irows = (sig?.items || []).filter(x => x.term === "short").map(x => `<tr class="${few(x.hit)}"><td class="l">${esc(x.name)}</td><td class="${cls(x.bull?.mean)}">${side(x.bull)}</td><td class="${cls(x.bear?.mean)}">${side(x.bear)}</td><td>${pr(x.hit)}</td></tr>`);
   const s1 = `<h2 class="sec">綜合訊號命中率（${sig?.from ? md(sig.from) + "～" + md(sig.to) : "-"}）</h2><div class="sc">
-    <table class="ft"><thead><tr><th>短線判讀</th><th>n</th><th>隔日台指期漲跌（平均 ±標準誤）</th><th>隔日上漲比例</th></tr></thead><tbody>${vrows.join("")}
+    <table class="ft"><thead><tr><th>短線判讀</th><th>n</th><th>隔日漲跌</th><th>隔日上漲</th></tr></thead><tbody>${vrows.join("")}
     ${base ? `<tr class="mute"><td>全部交易日（對照）</td><td>${base.n}</td><td>${pm(base)}</td><td>-</td></tr>` : ""}</tbody></table>
-    <table class="ft"><thead><tr><th>短線項目</th><th>判偏多時隔日（n）</th><th>判偏空時隔日（n）</th><th>方向命中率</th></tr></thead><tbody>${irows.join("") || '<tr><td colspan="4" class="mute">還沒有資料</td></tr>'}</tbody></table>
-    ${fn(`隔日漲跌＝下一個交易日台指期近月日盤收盤相對當天的漲跌 %，換月那天不算。方向命中＝判偏多隔日漲、判偏空隔日跌。標準誤＝標準差÷√n（比例用 √(p(1−p)/n)）；平均 ±2 個標準誤仍跨過 0 或對照組，就看不出有預測力。n 少於 ${st.min_n} 標「樣本不足」。綜合訊號的判讀從 ${sig?.from || "-"} 開始存檔，之後每天累積；這是描述性統計，沒有做樣本外驗證，也沒有扣交易成本。`)}</div>`;
+    <table class="ft"><thead><tr><th>短線項目</th><th>偏多時隔日</th><th>偏空時隔日</th><th>命中率</th></tr></thead><tbody>${irows.join("") || '<tr><td colspan="4" class="mute">還沒有資料</td></tr>'}</tbody></table>
+    ${fewNote}${fn(`隔日漲跌（平均，下一行是標準誤）＝下一個交易日台指期近月日盤收盤相對當天的漲跌 %，換月那天不算。方向命中＝判偏多隔日漲、判偏空隔日跌。標準誤＝標準差÷√n（比例用 √(p(1−p)/n)）；平均 ±2 個標準誤仍跨過 0 或對照組，就看不出有預測力。n 少於 ${st.min_n} 標「樣本不足」。綜合訊號的判讀從 ${sig?.from || "-"} 開始存檔，之後每天累積；這是描述性統計，沒有做樣本外驗證，也沒有扣交易成本。`)}</div>`;
   // 2 跳空與回補
   const bk = b => b.hi ? `${num(b.lo)}～${num(b.hi)} 點` : `${num(b.lo)} 點以上`;
-  const grows = (g?.buckets || []).map(b => `<tr><td>${bk(b)}${few(b.all)}</td><td>${b.all?.n ?? 0}</td><td>${pr(b.all)}</td><td class="hm">${pr(b.up)}</td><td class="hm">${pr(b.down)}</td></tr>`);
+  const grows = (g?.buckets || []).map(b => `<tr class="${few(b.all)}"><td>${bk(b)}</td><td>${b.all?.n ?? 0}</td><td>${pr(b.all)}</td><td class="mh">${pr(b.up)}</td><td class="mh">${pr(b.down)}</td></tr>`);
   const s2 = `<h2 class="sec">跳空與回補（${g?.from ? md(g.from) + "～" + md(g.to) : "-"}，n=${g?.n ?? 0}）</h2><div class="sc">
     <div class="sr vs"><div><h3>開盤相對前一日收盤</h3><p class="big">${g?.abs_gap ? num(g.abs_gap.mean, 0) + " 點" : "-"}</p><p class="mute">跳空絕對值平均${g?.abs_gap?.se != null ? ` ±${num(g.abs_gap.se, 0)}` : ""}</p></div>
     <div><h3>開盤相對夜盤收盤</h3><p class="big">${g?.abs_gap_night ? num(g.abs_gap_night.mean, 0) + " 點" : "-"}</p><p class="mute">n=${g?.abs_gap_night?.n ?? 0}${g?.abs_gap_night?.se != null ? `・±${num(g.abs_gap_night.se, 0)}` : ""}</p></div></div>
-    <table class="ft"><thead><tr><th>|跳空|（對前一日收盤）</th><th>n</th><th>當天回補率</th><th class="hm">向上跳空</th><th class="hm">向下跳空</th></tr></thead><tbody>${grows.join("")}</tbody></table>
-    ${fn("跳空＝台指期近月日盤開盤－前一個交易日日盤收盤（換月那天不算）。回補＝當天日盤最高到最低之間有碰到前一日收盤。夜盤收盤是同一個月份契約才比。資料：期交所每日行情，第一次回補約 13 個月，之後每天累積。")}</div>`;
+    <table class="ft"><thead><tr><th>跳空幅度</th><th>n</th><th>當天回補</th><th class="mh">向上跳空</th><th class="mh">向下跳空</th></tr></thead><tbody>${grows.join("")}</tbody></table>
+    ${fewNote}${fn("跳空＝台指期近月日盤開盤－前一個交易日日盤收盤（換月那天不算）。回補＝當天日盤最高到最低之間有碰到前一日收盤。夜盤收盤是同一個月份契約才比。資料：期交所每日行情，第一次回補約 13 個月，之後每天累積。")}</div>`;
   // 3 夜盤與美股連動
-  const crow = (k, x) => x ? `<tr><td>${k}${few(x)}</td><td>${x.n}</td><td>${num(x.r, 2)} ±${num(x.r_se, 2)}</td><td>${num(x.beta, 2)} ±${num(x.beta_se, 2)}</td></tr>` : `<tr><td>${k}</td><td colspan="3" class="mute">還沒有資料</td></tr>`;
-  const s3 = `<h2 class="sec">夜盤與美股連動</h2><div class="sc"><table class="ft"><thead><tr><th>美股</th><th>n</th><th>相關係數</th><th>beta</th></tr></thead><tbody>${crow("NQ 期貨（NQ=F）", nu?.NQ)}${crow("費城半導體（^SOX）", nu?.SOX)}</tbody></table>
+  const crow = (k, x) => x ? `<tr class="${few(x)}"><td>${k}</td><td>${x.n}</td><td>${num(x.r, 2)}${sub("±" + num(x.r_se, 2))}</td><td>${num(x.beta, 2)}${sub("±" + num(x.beta_se, 2))}</td></tr>` : `<tr><td>${k}</td><td colspan="3" class="mute">還沒有資料</td></tr>`;
+  const s3 = `<h2 class="sec">夜盤與美股連動</h2><div class="sc"><table class="ft"><thead><tr><th>美股</th><th>n</th><th>相關係數</th><th>beta</th></tr></thead><tbody>${crow("NQ 期貨", nu?.NQ)}${crow("費城半導體", nu?.SOX)}</tbody></table>
     ${fn("夜盤報酬＝夜盤收盤÷前一個交易日日盤收盤－1；美股報酬＝夜盤那一晚美股收盤對前一天收盤。beta＝美股漲 1% 時夜盤平均漲多少 %。美股收盤取自 Yahoo 圖表介面（公開但非官方）。相關不代表可以拿來交易：美股收盤時夜盤也差不多收了。")}</div>`;
   // 4 外資留倉成本（推估）
   const s4 = fc ? `<h2 class="sec">外資台指期留倉成本 <span class="gtag gs">推估</span></h2><div class="sc"><div class="sr vs">
@@ -2506,7 +2516,7 @@ function showHealth() {
   const at = new Date(health.at), hours = (Date.now() - at) / 3600e3, when = health.at.replace("T", " ").slice(5, 16);
   const msgs = [];
   if (hours > HEALTH_MAX_HOURS) msgs.push(`自動更新已 ${Math.floor(hours)} 小時沒有執行（最後一次 ${when}），以下資料可能過期`);
-  else if (health.ok === false) msgs.push(`最近一次自動更新（${when}）失敗：${esc((health.error || "").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}`);
+  else if (health.ok === false) msgs.push(`最近一次自動更新（${when}）失敗：${esc((health.error || "").replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}`);
   el.innerHTML = msgs.map(m => `<br><span class="behind">⚠ ${m}</span>`).join("");
 }
 fetch("data/status.json", { cache: "no-cache" })
