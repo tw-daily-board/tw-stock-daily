@@ -5,11 +5,12 @@
 <script>
 const W = +(new URLSearchParams(location.search).get("w") || 390);
 const f = document.getElementById("f"); f.style.width = W + "px";
-const tabs = ["home","map","pre","sig","dt","mkt","trend","macro","stat","fut","opt","ob","sf","cap","stocks","etfs","fi","fi_etf","fh","mgn","sbl","big","ss","val","lt","scr","news","exr","bb","cb","sitemap"];
+const ONLY = new URLSearchParams(location.search).get("only");
+const tabs0 = ["home","map","pre","sig","dt","mkt","trend","macro","stat","fut","opt","ob","sf","cap","stocks","etfs","fi","fi_etf","fh","mgn","sbl","big","ss","val","lt","scr","news","exr","bb","cb","sitemap"]; const tabs = ONLY ? ONLY.split(",") : tabs0;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const scrollable = el => { for (let p = el.parentElement; p; p = p.parentElement) { const cs = getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth) return p; } return null; };
 (async () => {
-  f.src = "index.html#home"; await wait(3500);
+  f.src = "index.html#home"; await wait(3500); const E = []; f.contentWindow.addEventListener("error", e => E.push(e.message + " @" + e.lineno));
   const rows = [];
   for (const t of tabs) {
     const w = f.contentWindow, d = f.contentDocument;
@@ -28,7 +29,7 @@ const scrollable = el => { for (let p = el.parentElement; p; p = p.parentElement
     d.querySelectorAll(".scroll table, .scroll .sc").forEach(el => { if (el.offsetParent && el.scrollWidth > el.clientWidth + 2 && el.tagName === "DIV") inner.push((el.querySelector("table")?.className || "div") + ":" + el.scrollWidth + "/" + el.clientWidth); });
     const S = d.querySelector(".scroll"); if (S.scrollWidth > S.clientWidth + 1) inner.push("scroll容器 " + S.scrollWidth + "/" + S.clientWidth); const ySc = S.scrollHeight > S.clientHeight + 1 ? `縱向捲軸 ${S.scrollHeight}/${S.clientHeight}` : "";
     const cp = d.querySelectorAll("table.cp").length, sw = d.documentElement.scrollWidth, bw = d.body.scrollWidth;
-    rows.push(`${t}｜頁寬 ${iw} body.scrollWidth ${bw}｜超出畫面 ${page.length ? page.slice(0,6).join(" ") : "無"}｜卡片內仍需左右滑 ${inner.length ? inner.slice(0,4).join(" ") : "無"}｜收合表格 ${cp}${ySc ? "｜" + ySc : ""}`);
+    rows.push(`${t}｜頁寬 ${iw} body.scrollWidth ${bw}｜超出畫面 ${page.length ? page.slice(0,6).join(" ") : "無"}｜卡片內仍需左右滑 ${inner.length ? inner.slice(0,4).join(" ") : "無"}｜收合表格 ${cp}｜錯誤 ${E.splice(0).join(";") || "無"}${ySc ? "｜" + ySc : ""}`);
     document.getElementById("out").textContent = rows.join("\n");
   }
   document.getElementById("out").textContent = "完成 W=" + W + "\n" + rows.join("\n");
