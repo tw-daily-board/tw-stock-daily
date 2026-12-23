@@ -4,10 +4,8 @@ on:
   # 主要排程由外部定時服務 cron-job.org 準時觸發（GitHub 自己的排程常延遲 30 分鐘～2 小時，甚至略過）：
   #   台灣時間週一~五 07:15 盤前（slot=pre）、15:15 期貨（fut）、17:00 股票（stock）、21:00 融資等晚間資料（margin）
   #   用 workflow_dispatch API 帶 slot 參數；權杖只有這個 repo 的 Actions 讀寫權限，存放在 cron-job.org。
-  # 這裡只留一個 GitHub 排程當保險：台灣時間週一~五 22:17（UTC 14:17）補跑一次完整更新，
-  # 不檢查必要資料（即使延遲到半夜也不會誤報）；報錯交給 cron-job.org 的四次。
-  schedule:
-    - cron: "17 14 * * 1-5"
+  # 原本的 GitHub 保險排程（22:17 補跑完整更新）已拿掉：實際延遲中位數 7.9 小時（n=46），有時拖到隔天下午，
+  # 而且不檢查資料。改由 watchdog.yml 每天檢查 data/status.json，cron-job.org 停擺時推 Telegram。
   workflow_dispatch:
     inputs:
       mode:
@@ -46,7 +44,7 @@ jobs:
           SLOT_IN: ${{ inputs.slot }}
           MODE_IN: ${{ inputs.mode }}
         run: |
-          # GitHub 保險排程（22:17）：slot 空白＝只補跑完整更新、不檢查必要資料；其餘由 workflow_dispatch 的 slot 決定
+          # slot 由 workflow_dispatch 決定（cron-job.org 帶 pre／fut／stock／margin；一般手動執行為 none）
           if [ -n "$SCHED" ]; then slot=""; else slot="$SLOT_IN"; fi
           [ "$slot" = "none" ] && slot=""
           mode="$MODE_IN"; pre=0; fut=0; stock=0; margin=0
@@ -67,6 +65,8 @@ jobs:
           MODE: ${{ steps.job.outputs.mode }}
           # 這次負責的資料：最後還是沒抓到今天的就讓流程失敗（一般手動執行不檢查）
           REQUIRE: ${{ steps.job.outputs.require }}
+          # 寫進 data/status.json，網頁與失敗通知用
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python scripts/fetch_data.py
       - name: 提交資料
         if: ${{ !cancelled() }}
@@ -128,3 +128,13 @@ jobs:
         run: |
           python scripts/notify.py fut --catchup
           bash scripts/save_notified.sh
+      # 任何一步失敗（抓資料、提交、部署）都把原因推到 Telegram；GitHub 的失敗信不寫原因
+      - name: 失敗通知 Telegram
+        if: ${{ failure() }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SLOT: ${{ steps.job.outputs.require }}
+        run: python scripts/alert.py daily

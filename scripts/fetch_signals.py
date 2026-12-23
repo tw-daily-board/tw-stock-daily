@@ -378,6 +378,11 @@ def load(get_json, out, gap=3.0, wait_minutes=0, warn=print):
                 continue
             return None, str(e)
         except Exception as e:  # noqa: BLE001
+            # 網路暫時錯誤（get_json 重試後仍失敗）：在等待時間內每 10 分鐘再試
+            if "fetch failed" in str(e) and time.time() + 600 < deadline:
+                print(f"融資融券抓取失敗（網路），10 分鐘後重試：{e}")
+                time.sleep(600)
+                continue
             warn("籌碼資料未更新", e)
             return None, f"{type(e).__name__}: {e}"
 

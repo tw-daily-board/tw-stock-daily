@@ -1,0 +1,31 @@
+name: watchdog
+
+# 看門狗：每天檢查一次 daily-update 是否還在被 cron-job.org 觸發（data/status.json 的時間）。
+# 取代原本 daily.yml 裡 22:17 的 GitHub 保險排程：那個排程實際延遲中位數 7.9 小時（2026-10-27～12-23，n=46），
+# 有時拖到隔天 15:00 前後才跑完整更新、緊貼 15:15 期貨班，而且不檢查資料，遇到 cron-job.org 停擺也照樣顯示成功。
+# 這裡只讀檔、不抓資料、不提交、不部署；GitHub 排程延遲幾小時也沒關係（門檻 12 小時，見 scripts/check_fresh.py）。
+on:
+  schedule:
+    - cron: "40 14 * * *"   # 台灣時間每天 22:40（實際常延遲數小時）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 檢查最後一次自動更新時間
+        run: python scripts/check_fresh.py
+      - name: 失敗通知 Telegram
+        if: ${{ failure() }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python scripts/alert.py watchdog

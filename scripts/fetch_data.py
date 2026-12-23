@@ -51,6 +51,12 @@ class NotReady(RuntimeError):
     """資料尚未公布（不是程式或網路錯誤）：提早的排程遇到時略過，不讓整個執行失敗。"""
 
 
+def transient(e):
+    """網路暫時錯誤：get_text／get_json 重試 4 次後仍失敗（逾時、DNS、HTTP 403／5xx、Cloudflare 522／525 等）。
+    排程負責的資料遇到時，在該排程的等待時間內再試，不要 2～4 分鐘就讓整班失敗（2026-11～12 月 15 次失敗中有 6 次是這種）。"""
+    return not isinstance(e, NotReady) and "fetch failed" in str(e)
+
+
 def get_text(url, retries=4):
     """回傳文字內容；HTTP 失敗或例外時重試，最後丟出含狀態碼與回應開頭的錯誤。"""
     return get_bytes(url, retries).decode("utf-8-sig")
@@ -535,6 +541,10 @@ def update_sbl(out, deadline, loud):
                     print(f"{label}尚未公布（保留前一日）：{e}", file=sys.stderr)
                 break
             except Exception as e:  # noqa: BLE001
+                if transient(e) and time.time() + 600 < deadline:
+                    print(f"{label}抓取失敗（網路），10 分鐘後重試：{e}", file=sys.stderr)
+                    time.sleep(600)
+                    continue
                 warn(f"{label}未更新", e)
                 break
     # 董監融資篩選（估算融資維持率要用當天融資餘額）：融資融券更新到今天才算；失敗只影響這一頁
@@ -572,6 +582,12 @@ def run_pre(today, require):
                 raise
             warn("夜盤資料尚未公布", e)
             return
+        except Exception as e:  # noqa: BLE001
+            if transient(e) and time.time() + 300 < deadline:
+                print(f"盤前資料抓取失敗（網路），5 分鐘後重試：{e}", file=sys.stderr)
+                time.sleep(300)
+                continue
+            raise
 
 
 def warn(title, e):
@@ -611,6 +627,11 @@ def attach_fut(out, old):
                 continue
             warn(f"台指期資料未更新（保留 {old and old['date']}）", e)
         except Exception as e:  # noqa: BLE001
+            if transient(e) and time.time() + 300 < deadline:
+                # 例：2026-12-16 15:15 期交所回 403，舊版 2 分鐘就放棄（等待時間 45 分鐘沒用到）
+                print(f"期貨資料抓取失敗（網路），5 分鐘後重試：{e}", file=sys.stderr)
+                time.sleep(300)
+                continue
             warn(f"台指期資料未更新（保留 {old and old['date']}）", e)
         out["fut"] = old
         return
@@ -669,7 +690,8 @@ def check_required(require, out, today):
     所以營收估值、當沖觀察、長期體質改由 21:00（margin）那次檢查，那次也會再要求一次全部的股票資料。"""
     t = today.isoformat()
     errs = []
-    if "fut" in require and (out.get("fut") or {}).get("date") != t:
+    # 21:00（margin）也檢查期貨：15:15 那班沒被觸發或失敗、17:00 也沒補到時，這裡會大聲失敗
+    if ("fut" in require or "margin" in require) and (out.get("fut") or {}).get("date") != t:
         errs.append(f"期貨資料仍是 {(out.get('fut') or {}).get('date')}，沒有 {t}")
     if "stock" in require or "margin" in require:
         if out.get("date") != t:
@@ -694,7 +716,10 @@ def main():
     require = {x for x in os.environ.get("REQUIRE", "").split(",") if x}
     today = datetime.now(timezone(timedelta(hours=8))).date()
     if require and not is_trading_day(today):
-        print(f"{today} 休市，不更新")
+        print(f"{today} 休市，不更新盤後資料")
+        # 重大訊息的 OpenAPI 只給最近一天：週五（或連假前最後一個交易日）的訊息要到休市日早上才抓得到，
+        # 舊版休市直接結束，週五的重大訊息幾乎都漏掉（2026-12-04 124 則、12-11 127 則、12-18 0 則，平日約 160～255 則）
+        update_events()
         return
     # 盤前（07:15，cron-job.org 觸發）只更新 data/pre.json 與重大訊息，不重抓盤後資料
     mode = os.environ.get("MODE", "")
@@ -710,8 +735,14 @@ def main():
     except (OSError, ValueError):
         old = None
     fresh = True
+    stock_error = None
     # 股票（17:00，slot=stock）設 STOCK_WAIT_MINUTES：資料還沒出時每 10 分鐘重試，最多等這麼久
-    deadline = time.time() + 60 * int(os.environ.get("STOCK_WAIT_MINUTES", "0"))
+    stock_wait = int(os.environ.get("STOCK_WAIT_MINUTES", "0"))
+    deadline = time.time() + 60 * stock_wait
+    # 網路暫時錯誤：負責股票資料的排程（17:00 stock、21:00 margin）在各自的等待時間內每 10 分鐘重試；
+    # 其他時段（15:15 期貨、手動）不等，直接沿用舊的股票資料，不擋住期貨更新
+    net_wait = stock_wait if "stock" in require else int(os.environ.get("MARGIN_WAIT_MINUTES", "0")) if "margin" in require else 0
+    net_deadline = started + 60 * net_wait
     while True:
         try:
             out = build()
@@ -731,6 +762,25 @@ def main():
             warn("股票資料尚未公布，沿用舊資料", e)
             out, fresh = old, False
             break
+        except RuntimeError as e:
+            if not transient(e):
+                raise
+            if time.time() + 600 < net_deadline:
+                print(f"股票資料抓取失敗（網路），10 分鐘後重試：{e}", file=sys.stderr)
+                time.sleep(600)
+                continue
+            # 舊版這裡整支程式直接結束、latest.json 不寫，網頁還寫「尚未公布」（2026-12-17 17:00 櫃買 522）
+            if old is None:
+                raise
+            warn("股票資料抓取失敗，沿用舊資料", e)
+            out, fresh, stock_error = old, False, str(e)
+            break
+    # 網頁用：股票資料沒更新時，分清楚是「尚未公布」還是「抓取失敗」
+    out.pop("stock_status", None)
+    if not fresh:
+        out["stock_status"] = {"state": "error" if stock_error else "pending",
+                               "detail": (stock_error or "")[:300],
+                               "at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")}
     attach_fut(out, (old or {}).get("fut"))
     # 順序：融資融券（晚間公布，會等待）→ 趨勢（要用當天融資）→ 借券賣出 → 綜合訊號（短線＋中期都用到前面三項）
     import fetch_signals
@@ -770,11 +820,27 @@ def main():
         raise RuntimeError("；".join(errs))
 
 
+def write_status(ok, error=None):
+    """每次執行結束都寫 data/status.json（心跳）：網頁據此顯示「最近一次自動更新失敗」或「已超過 N 小時沒執行」，
+    看門狗（.github/workflows/watchdog.yml）也用它檢查 cron-job.org 是否還在觸發。寫入失敗不影響主流程。"""
+    try:
+        DATA.mkdir(exist_ok=True)
+        (DATA / "status.json").write_text(json.dumps({
+            "at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
+            "slot": os.environ.get("REQUIRE", ""), "ok": ok, "error": (error or None) and error[:500],
+            "run": os.environ.get("RUN_URL") or None,
+        }, ensure_ascii=False, indent=1))
+    except OSError as e:
+        print(f"status.json 未寫入：{e}", file=sys.stderr)
+
+
 if __name__ == "__main__":
     try:
         main()
+        write_status(True)
     except Exception as e:  # noqa: BLE001
         msg = f"{type(e).__name__}: {e}"
+        write_status(False, msg)
         print(f"ERROR: {msg}", file=sys.stderr)
         # GitHub Actions 註解：讓錯誤原因直接顯示在執行頁面的 Annotations
         print("::error title=fetch_data 失敗::" + msg[:1500].replace("%", "%25").replace("\r", "").replace("\n", "%0A"))

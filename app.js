@@ -1707,7 +1707,8 @@ function dimGrid(t) {
 }
 function renderHome() {
   const d = data, mb = d.market_breadth, f = d.fut, s = d.signals;
-  const tr = need("trend", ["home"]), ev = need("events", ["home", "pre", "news", "exr"]), pre = need("pre", ["home", "pre"]);
+  // 首頁只讀 events_brief（幾 KB），不載入整份 events.json（壓縮後約 390 KB）
+  const tr = need("trend", ["home"]), ev = need("events_brief", ["home"]), pre = need("pre", ["home", "pre"]);
   const rows = tr && !tr.error && tr.rows.at(-1)?.date === d.date ? tr.rows.slice(-20) : null;
   const col = k => rows ? rows.map(r => r[k]) : [];
   const card = (to, title, body, sub = "", sp = "") => `<button class="hc" data-go="${to}"><h3>${title}</h3>${body}${sub ? `<p class="mute">${sub}</p>` : ""}${sp}<span class="more">看詳細 ›</span></button>`;
@@ -1763,11 +1764,11 @@ function renderHome() {
   // 11 今日事件
   if (ev && !ev.error) {
     const today = twToday(), hot = hotCodes();
-    const nd = ev.news_dates[0], nToday = ev.news.filter(x => x.d === nd), nHot = nToday.filter(x => hot.has(x.code)).length;
+    const nd = ev.news_date, nToday = ev.news_codes, nHot = nToday.filter(c => hot.has(c)).length;
     const nextEx = ev.exright.find(x => x.d > today)?.d, exN = nextEx ? ev.exright.filter(x => x.d === nextEx).length : 0;
     cards.push(card("news", "今日事件", `<ul class="evl"><li><span>重大訊息 ${nd ? (nd === today ? "今天" : md(nd)) : ""}</span><b>${nToday.length} 則</b></li><li><span>其中熱門股</span><b>${nHot} 則</b></li>` +
       `<li><span>下次除權息${nextEx ? " " + md(nextEx) : ""}</span><b>${exN} 檔</b></li>${o ? `<li><span>下次結算</span><b>${late ? "延後・" : ""}${o.label.split("（")[0]}</b></li>` : ""}</ul>`));
-  } else cards.push(card("news", "今日事件", big("…"), "載入中"));
+  } else cards.push(card("news", "今日事件", big(ev?.error ? "-" : "…"), ev?.error ? "尚未產生" : "載入中"));
   // 12 盤前夜盤
   if (pre && !pre.error && pre.date === twToday()) {
     const n = pre.night.find(x => x.code === "TX");
@@ -1783,6 +1784,23 @@ function renderHome() {
 tab = location.hash.slice(1) || "home";
 drawNav();
 
+// 自動更新健康狀態（data/status.json，每次排程結束都會寫）：最近一次失敗，或太久沒執行（cron-job.org 停擺）就大聲顯示
+let health = null;
+const HEALTH_MAX_HOURS = 12;   // 兩班排程最長間隔約 10～11 小時（21:00 → 隔天 07:15），同 scripts/check_fresh.py
+function showHealth() {
+  const el = document.getElementById("health");
+  if (!el || !health) return;
+  const at = new Date(health.at), hours = (Date.now() - at) / 3600e3, when = health.at.replace("T", " ").slice(5, 16);
+  const msgs = [];
+  if (hours > HEALTH_MAX_HOURS) msgs.push(`自動更新已 ${Math.floor(hours)} 小時沒有執行（最後一次 ${when}），以下資料可能過期`);
+  else if (health.ok === false) msgs.push(`最近一次自動更新（${when}）失敗：${esc((health.error || "").slice(0, 120))}${health.run ? `　<a href="${esc(health.run)}" target="_blank" rel="noopener">執行紀錄</a>` : ""}`);
+  el.innerHTML = msgs.map(m => `<br><span class="behind">⚠ ${m}</span>`).join("");
+}
+fetch("data/status.json", { cache: "no-cache" })
+  .then(r => r.ok ? r.json() : null)
+  .then(j => { health = j; showHealth(); })
+  .catch(() => {});
+
 fetch("data/latest.json", { cache: "no-cache" })
   .then(r => { if (!r.ok) throw 0; return r.json(); })
   .then(j => {
@@ -1794,8 +1812,14 @@ fetch("data/latest.json", { cache: "no-cache" })
     const behind = j.fut && j.fut.date > j.date;
     const last = [j.updated_at, j.fut?.updated_at].filter(Boolean).sort().at(-1);
     const short = `股票 ${md(j.date)}${j.fut ? `・期貨 ${md(j.fut.date)}` : ""}・更新 ${md(last.slice(0, 10))} ${last.slice(11, 16)}`;
+    // 股票資料沒更新：分清楚「尚未公布」與「抓取失敗」（後者舊版也顯示成尚未公布）
+    const ss = j.stock_status;
+    const stockMsg = ss?.state === "error"
+      ? `股票資料抓取失敗（${hm(ss.at).slice(5)}），目前顯示 ${j.date}；下一班排程會再抓`
+      : behind ? `股票盤後資料尚未公布，目前顯示前一交易日（${j.date}）；期貨已更新至 ${j.fut.date}` : "";
     document.getElementById("meta").innerHTML = `<span class="mfull">${meta}</span><span class="mshort">${short}</span>` +
-      (behind ? `<br><span class="behind">股票盤後資料尚未公布，目前顯示前一交易日（${j.date}）；期貨已更新至 ${j.fut.date}</span>` : "");
+      (stockMsg ? `<br><span class="behind">${stockMsg}</span>` : "") + `<span id="health"></span>`;
+    showHealth();
     go(location.hash.slice(1) || "home", false);
   })
   .catch(() => {
