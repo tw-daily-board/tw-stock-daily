@@ -2015,6 +2015,8 @@ function compactTables(box) {
     // 表格寬 100%：放得下時 offsetWidth 等於容器寬，放不下才會更寬
     const over = () => t.offsetWidth > (wrap?.clientWidth || innerWidth) + 1;
     if (!over()) return;
+    // 外資買賣超的兩張表用固定欄寬對齊：手機收合時拿掉，否則收起的欄還佔著寬度
+    if (t.querySelector("colgroup")) { t.querySelector("colgroup").remove(); t.classList.remove("fx"); }
     const hr = t.tHead ? [...t.tHead.rows] : [], head = hr.at(-1);
     const body = [...(t.tBodies[0]?.rows || [])].filter(r => !r.classList.contains("vd") && !r.classList.contains("xd") && r.cells.length > 1);
     if (!head || !body.length) return;
