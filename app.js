@@ -729,8 +729,8 @@ function renderPre() {
   const cards = [
     `<div><h3>選擇權結算</h3><p class="bd">${e.settle.length ? e.settle.join("、") + " 今日結算" : "今日無結算"}</p></div>`,
     `<div><h3>今日除權息（${exToday.length} 檔）</h3><p>${names(exToday)}</p><p class="mute">未來 7 天還有 ${exSoon.length} 檔・<button class="lk" data-go="exr">看除權息 ›</button></p></div>`,
-    `<div><h3>處置中（${(e.flags["處置"] || []).length} 檔）</h3><p>${names(e.flags["處置"] || [])}</p><p class="mute">人工撮合，通常要預收款券，不能現股當沖</p></div>`,
-    `<div><h3>暫停先賣後買（${(e.flags["暫停先賣後買"] || []).length} 檔）</h3><p>${names(e.flags["暫停先賣後買"] || [])}</p><p class="mute">${e.flags_from ? `依 ${e.flags_from} 盤後公告` : "前一日當沖觀察資料不是供今天使用，暫不列出"}・<button class="lk" data-go="dt">看當沖觀察 ›</button></p></div>`,
+    `<div><h3>處置中（${(e.flags["處置"] || []).length} 檔）</h3><p>${names(e.flags["處置"] || [])}</p><p class="mute">${e.flags_from ? `依 ${e.flags_from} 盤後公告・` : '<b class="neg">前一日當沖觀察資料不是供今天使用，處置名單暫不列出（0 檔不代表沒有）</b>・'}人工撮合，通常要預收款券，不能現股當沖</p></div>`,
+    `<div><h3>暫停先賣後買（${(e.flags["暫停先賣後買"] || []).length} 檔）</h3><p>${names(e.flags["暫停先賣後買"] || [])}</p><p class="mute">${e.flags_from ? `依 ${e.flags_from} 盤後公告` : '<b class="neg">前一日當沖觀察資料不是供今天使用，暫不列出（0 檔不代表沒有）</b>'}・<button class="lk" data-go="dt">看當沖觀察 ›</button></p></div>`,
   ];
   let news = "";
   if (ev && !ev.error) {

@@ -45,6 +45,7 @@ UA = {
 
 
 CTX = {}   # build() 抓到、後面步驟還要用的資料（例如 FMTQIK 交易日清單）
+DAYTRADE_DEADLINE = 0.0   # 21:00（margin）由 main() 設成等待期限：當沖觀察遇到網路暫時錯誤時在期限內每 10 分鐘重試
 
 
 class NotReady(RuntimeError):
@@ -322,6 +323,22 @@ def inst_for(code, days):
     return out
 
 
+def update_daytrade(trade_date, quotes, qall, is_etf, is_common_stock, sleep=time.sleep):
+    """當沖觀察：網路暫時錯誤在 DAYTRADE_DEADLINE 內每 10 分鐘重試；其他錯誤或期限到了只警告（21:00 的 check_required 會讓這班失敗）"""
+    import fetch_daytrade
+    while True:
+        try:
+            fetch_daytrade.write(fetch_daytrade.build(get_json, trade_date, quotes, qall, is_etf, is_common_stock, REQUEST_GAP))
+            return True
+        except Exception as e:  # noqa: BLE001
+            if transient(e) and time.time() + 600 < DAYTRADE_DEADLINE:
+                print(f"當沖觀察抓取失敗（網路），10 分鐘後重試：{e}", file=sys.stderr)
+                sleep(600)
+                continue
+            warn("當沖觀察未更新", e)
+            return False
+
+
 def build():
     trade_date, quotes = fetch_twse_quotes()
     time.sleep(REQUEST_GAP)
@@ -426,11 +443,9 @@ def build():
         warn("長期體質篩選未更新", e)
 
     # 當沖觀察（當沖量值、振幅、注意／處置／暫停先賣後買）：寫到 data/daytrade.json
-    import fetch_daytrade
-    try:
-        fetch_daytrade.write(fetch_daytrade.build(get_json, trade_date, quotes, qall, is_etf, is_common_stock, REQUEST_GAP))
-    except Exception as e:  # noqa: BLE001
-        warn("當沖觀察未更新", e)
+    # 21:00 由這班檢查當沖觀察；櫃買網站斷斷續續時（2026-12-24 21:00：逾時、525、連線被重設約 17 分鐘），
+    # 舊版重試 4 次就放棄，整班失敗、當沖觀察停在前一天。現在網路暫時錯誤在 MARGIN_WAIT_MINUTES 內每 10 分鐘再試，仍失敗才放棄（照樣讓這班失敗）
+    update_daytrade(trade_date, quotes, qall, is_etf, is_common_stock)
 
     # 重大訊息、除權息預告：寫到 data/events.json
     update_events()
@@ -750,6 +765,8 @@ def main():
     # 其他時段（15:15 期貨、手動）不等，直接沿用舊的股票資料，不擋住期貨更新
     net_wait = stock_wait if "stock" in require else int(os.environ.get("MARGIN_WAIT_MINUTES", "0")) if "margin" in require else 0
     net_deadline = started + 60 * net_wait
+    global DAYTRADE_DEADLINE
+    DAYTRADE_DEADLINE = net_deadline if "margin" in require else 0.0
     while True:
         try:
             out = build()
