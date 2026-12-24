@@ -41,11 +41,13 @@ def periods(text):
 
 
 def next_trading_day(get_json, d):
-    j = get_json("https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json")
-    off = {r[0] for r in j.get("data") or [] if "開始交易" not in r[1] and "最後交易" not in r[1]}
+    import tw_holidays   # API 只給一個年度：2026-12 月底已換成 2027 年，12/25 不在裡面（見 tw_holidays.py）
     n = d + timedelta(days=1)
+    off = tw_holidays.off_days(get_json, n)
     while n.weekday() >= 5 or n.isoformat() in off:
         n += timedelta(days=1)
+    if str(n.year) != str((d + timedelta(days=1)).year):
+        tw_holidays.off_days(get_json, n)   # 跨年時也檢查新的一年有沒有資料
     return n
 
 

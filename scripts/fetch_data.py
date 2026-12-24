@@ -679,11 +679,8 @@ def is_trading_day(d):
     """證交所假日表（名稱含「開始交易」「最後交易」的是交易日，其餘為休市）"""
     if d.weekday() >= 5:
         return False
-    j = get_json("https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json")
-    if str(j.get("stat")).upper() != "OK" or not j.get("data"):
-        raise RuntimeError("證交所假日表抓不到")
-    off = {r[0] for r in j["data"] if "開始交易" not in r[1] and "最後交易" not in r[1]}
-    return d.isoformat() not in off
+    import tw_holidays   # API 只給一個年度（年底會先換成下一年），存檔補前一年
+    return not tw_holidays.is_off(get_json, d)
 
 
 def market_closed(d):
