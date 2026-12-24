@@ -137,23 +137,29 @@ def basis_view(fut, snap):
     }
 
 
-def levels_view(fut, snap, night, rng, pains, ref):
+def near_month(snap):
+    """逐月行情裡的近月：結算價大於 0 的最小月份。結算日當天到期契約的結算價記成 0（例：2026-12-16 的 202612），要跳過，
+    否則基準會變成已到期的契約"""
+    q = (snap or {}).get("quotes", {}).get("TX", {})
+    return min((m for m in q if (q[m].get("settle") or 0) > 0), default=None)
+
+
+def levels_view(fut, snap, night, rng, pains, ref, month):
     lv = []
 
     def add(price, label, kind):
         if price is not None:
             lv.append({"price": round(price), "label": label, "kind": kind})
 
-    near = (snap or {}).get("quotes", {}).get("TX", {})
-    month = min((m for m in near if near[m].get("settle") is not None), default=None)
-    q = near.get(month, {}) if month else {}
+    q = (snap or {}).get("quotes", {}).get("TX", {}).get(month, {}) if month else {}
     add(q.get("high"), "日盤高", "day")
     add(q.get("low"), "日盤低", "day")
     add(q.get("close"), "日盤收", "day")
-    add(q.get("settle"), "結算價", "day")
+    add(q.get("settle"), "結算價（σ 基準）", "day")
     if night:
         add(night.get("high"), "夜盤高", "night")
         add(night.get("low"), "夜盤低", "night")
+        add(night.get("close"), "夜盤收（參考）", "night")
     s0 = ((fut.get("opt") or {}).get("series") or [None])[0]
     if s0:
         for i, x in enumerate(s0["resist"]):
@@ -231,20 +237,48 @@ def build(now=None):
     night = None
     if pre and pre.get("night_from") == fut["date"]:
         night = next((x for x in pre.get("night", []) if x["code"] == "TX"), None)
-    near = (snap or {}).get("quotes", {}).get("TX", {})
-    month = min((m for m in near if near[m].get("settle") is not None), default=None)
-    day_close = near_far(fut.get("market"))[0]
-    ref, ref_label = (night["close"], f"夜盤收（{pre['night_date']} 交易日）") if night else \
-        ((day_close[1], f"{day_close[0]} 日盤收（{fut['date']}）") if day_close else (None, None))
-    rng = range_view(trend, ref)
+    base, base_label, base_warn, month = day_base(fut, snap)
+    rng = range_view(trend, base)
     pains = maxpain_view(snap, fut["date"])
     return {
         "generated_at": now.isoformat(timespec="seconds"), "fut_date": fut["date"], "month": month,
-        "ref": ref, "ref_label": ref_label, "night": night and {k: night[k] for k in ("month", "open", "high", "low", "close", "change")},
+        # ref＝σ 區間的中心＝前一個日盤的近月結算價（期交所漲跌的基準，看盤軟體的漲跌也從這裡算）。夜盤收只當參考，不移動區間
+        "ref": base, "ref_label": base_label, "ref_warn": base_warn,
+        "night": night and night_view(night, month, base, rng, pre.get("night_date")),
         "range": rng, "basis": basis_view(fut, snap), "maxpain": pains,
-        "levels": levels_view(fut, snap, night, rng, pains, ref),
+        "levels": levels_view(fut, snap, night, rng, pains, base, month),
         "calendar": calendar_view(now),
     }
+
+
+def day_base(fut, snap):
+    """(基準價, 說明, 警告, 近月)：基準用逐月行情的近月結算價。行情表（fut.market）的近月要和它同一個月份；
+    對不上或缺逐月行情時照樣給數字，但 ref_warn 寫明，網頁顯示出來，不默默用錯的數字"""
+    month = near_month(snap)
+    near = near_far(fut.get("market"))[0]
+    md = fut["date"][5:].replace("-", "/")
+    if month:
+        settle = snap["quotes"]["TX"][month]["settle"]
+        warn = None
+        if near and near[0][-2:] != month[-2:]:
+            warn = f"行情表近月是{near[0]}，逐月行情近月是 {month}，月份對不上，請以期交所資料為準"
+        return settle, f"台指{month[-2:]} 結算價（{md} 日盤）", warn, month
+    if near:
+        return near[1], f"{near[0]} 行情表價格（{md}）", "逐月行情缺資料，無法確認這是結算價", None
+    return None, None, "沒有近月台指期價格，無法計算 σ 區間", None
+
+
+def night_view(night, month, base, rng, night_date):
+    """夜盤只當參考：列出收盤與相對基準走了幾點、幾 σ。月份和基準不同（換月）就不比較"""
+    v = {k: night[k] for k in ("month", "open", "high", "low", "close", "change")}
+    v["date"] = night_date
+    same = bool(month) and str(night.get("month")) == month
+    v["same_month"] = same
+    v["moved_pts"] = round(night["close"] - base) if same and base and night.get("close") is not None else None
+    v["moved_sigma"] = round(v["moved_pts"] / rng["sigma_pts"], 2) if v["moved_pts"] is not None and rng and rng["sigma_pts"] else None
+    if not same:
+        v["note"] = f"夜盤是 {night.get('month')} 契約，σ 基準是 {month or '未知'}，月份不同不比較"
+    return v
 
 
 def write(v):
