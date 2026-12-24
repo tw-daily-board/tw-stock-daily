@@ -148,8 +148,9 @@ NY_TZ = "America/New_York"
 # 美股（紐約證交所）規則休市日之外的臨時休市（國葬等）。費城半導體指數只在這些日子以外交易；NQ 期貨休市日也常有一根縮短的 K 棒，
 # 不能拿 NQ 有沒有資料判斷美股有沒有開。
 NYSE_SPECIAL_CLOSED = {"2025-01-09": "卡特國葬"}
-# 各欄日 K 視為收盤的紐約時間（時, 分）與是否「收盤後算下一個交易日」（期貨 18:00 開下一個交易日的盤）
-US_CLOSE = {"NQ": (17, 0, True), "SOX": (16, 15, False)}
+# 各欄：(收盤 時, 分)、(下一個交易日開盤 時, 分 或 None)。NQ 期貨 17:00 收盤、17:00～18:00 休市、18:00 開下一個交易日的盤；
+# 費半指數 16:00 收盤（留 15 分鐘讓 Yahoo 寫入正式收盤）
+US_CLOSE = {"NQ": ((17, 0), (18, 0)), "SOX": ((16, 15), None)}
 
 
 def _easter(y):
@@ -189,28 +190,45 @@ def us_trading_day(d):
     return d.weekday() < 5 and d.isoformat() not in nyse_holidays(d.year)
 
 
+def _next_weekday(d):
+    d += timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
+def _prev_weekday(d):
+    d -= timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
 def completed_bars(res, col, now=None):
-    """Yahoo 日 K → {日期: 收盤}，只留已收盤的。期貨（NQ）的日期以交易日記：紐約 17:00 以後的時間戳算下一個交易日
-    （週日晚上開盤的即時 K 會記到週一，不會變成週日）；還在交易中的那個交易日（含未來）整根丟掉，避免把盤中價當收盤價存進存檔。
+    """Yahoo 日 K → {日期: 收盤}，只留已收盤的。
+    - 日期歸屬：期貨（NQ）紐約 18:00（下一個交易日開盤）以後的時間戳算「下一個工作日」（週五 18:00 以後、週六日不會有，
+      週日晚上開盤的即時 K 記到週一）；18:00 以前、包含 17:00:00 收盤那一刻，都算當天。費半一律算當天。
+    - 已收盤：最後一個已收盤的交易日＝今天（平日且已過收盤時間）或前一個工作日；比它晚的（還在交易中、或還沒開始）整根丟掉，
+      避免把盤中價當收盤價存進存檔。美股休市日 Yahoo 不會有那天的 K，不影響判斷。
     回傳 (已收盤, 丟掉的日期清單)"""
     from datetime import datetime as _dt
     from zoneinfo import ZoneInfo
     tz = ZoneInfo(NY_TZ)
-    hh, mm, roll = US_CLOSE[col]
+    (ch, cm), roll = US_CLOSE[col]
     now = (now or _dt.now(tz)).astimezone(tz)
+    today = now.date()
+    done = today if today.weekday() < 5 and (now.hour, now.minute) >= (ch, cm) else _prev_weekday(today)
 
     def session(t):
-        if roll and (t.hour, t.minute) >= (hh, mm):
-            return (t + timedelta(days=1)).date()
+        if roll and (t.hour, t.minute) >= roll:
+            return _next_weekday(t.date())
         return t.date()
-    cur = session(now) if roll else now.date()
-    live_today = roll or (now.hour, now.minute) < (hh, mm)
     got, dropped = {}, []
     for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0].get("close") or []):
         if c is None:
             continue
         d = session(_dt.fromtimestamp(t, tz))
-        if d > cur or (d == cur and live_today):
+        if d > done:
             dropped.append(d.isoformat())
             continue
         got[d.isoformat()] = round(c, 2)
