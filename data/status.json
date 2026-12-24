@@ -1,7 +1,7 @@
 {
- "at": "2026-12-24T17:09:22+08:00",
- "slot": "stock",
- "ok": true,
- "error": null,
- "run": "https://github.com/tw-daily-board/tw-stock-daily/actions/runs/51550950273"
+ "at": "2026-12-24T21:18:18+08:00",
+ "slot": "margin",
+ "ok": false,
+ "error": "RuntimeError: 當沖觀察資料仍是 2026-12-23，沒有 2026-12-24",
+ "run": "https://github.com/tw-daily-board/tw-stock-daily/actions/runs/51590246342"
 }
