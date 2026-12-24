@@ -1549,6 +1549,9 @@ function renderSS(box) {
 }
 
 // ---- 今日交易地圖（data/map.json，由 scripts/fetch_map.py 用網站既有資料計算）----
+// 夜盤收只當參考：相對 σ 基準（前一日日盤結算價）走了幾點、幾 σ；月份不同（換月）不比較
+const nightTxt = n => n.moved_pts != null ? `夜盤收 ${num(n.close)}（${md(n.date)} 交易日），比基準 ${sg(n.moved_pts)} 點${n.moved_sigma != null ? `、約 ${sg(n.moved_sigma, 2)}σ` : ""}` : `夜盤收 ${num(n.close)}：${n.note || "和基準月份不同，不比較"}`;
+const nightNote = m => m.night ? `<p class="nref">${nightTxt(m.night)}。只當參考，σ 區間不跟著移動。</p>` : "";
 const LV_KIND = { day: "日盤", night: "夜盤", opt: "選擇權", pain: "最大痛點", sigma: "預期波動", round: "整數" };
 function renderMap() {
   const m = need("map", ["map", "home"]);
@@ -1559,16 +1562,16 @@ function renderMap() {
   // 1 預期波動
   const hit = r?.hit;
   const rng = r ? `<div class="sr vs">
-      <div><h3>參考價</h3><p class="big">${num(ref)}</p><p class="mute">${esc(m.ref_label)}</p></div>
+      <div><h3>σ 基準</h3><p class="big">${num(ref)}</p><p class="mute">${esc(m.ref_label)}</p></div>
       <div><h3>預期一天 ±1σ</h3><p class="big">±${num(r.sigma_pts)} 點</p><p class="mute">${num(r.dn1)}～${num(r.up1)}（±${num(r.sigma_pct, 2)}%）</p></div>
       <div><h3>±2σ</h3><p class="big">±${num(r.sigma_pts * 2)} 點</p><p class="mute">${num(r.dn2)}～${num(r.up2)}</p></div>
-    </div><p class="fn">±1σ＝台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）÷√252 換成一天的標準差。${hit ? `近 ${hit.n} 日加權指數收盤實際落在前一天 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，95% 信賴區間 ${num(hit.lo, 1)}%～${num(hit.hi, 1)}%，Wilson 法），常態分布理論值約 68%；區間沒有涵蓋 68% 才代表 VIX 這段期間明顯低估或高估實際波動。` : "命中率樣本不足。"}</p>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
+    </div>${m.ref_warn ? `<p class="neg">基準價有疑問：${esc(m.ref_warn)}</p>` : ""}${nightNote(m)}<p class="fn">區間以前一個日盤的近月結算價為中心（期交所漲跌的基準），夜盤只當參考、不移動區間。±1σ＝台指 VIX ${num(r.vix, 2)}（${md(r.vix_date)}）÷√252 換成一天的標準差。${hit ? `近 ${hit.n} 日加權指數收盤實際落在前一天 ±1σ 內 ${hit.within} 天（${num(hit.pct, 1)}%，95% 信賴區間 ${num(hit.lo, 1)}%～${num(hit.hi, 1)}%，Wilson 法），常態分布理論值約 68%；區間沒有涵蓋 68% 才代表 VIX 這段期間明顯低估或高估實際波動。` : "命中率樣本不足。"}</p>` : '<p class="mute">台指 VIX 尚未產生，無法估算預期波動。</p>';
   // 2 價位地圖
   const rows = m.levels.map(x => {
     const isRef = ref != null && Math.round(ref) === x.price;
     return `<tr class="${isRef ? "lvref" : ""}"><td><b>${num(x.price)}</b></td><td class="l">${esc(x.label)}${x.cluster ? ' <span class="gtag gs">密集</span>' : ""}</td><td class="mute l mh">${LV_KIND[x.kind] || ""}</td><td class="${cls(x.dist)}">${x.dist ? sg(x.dist) : "0"}</td><td class="${cls(x.dist)} mh">${sg(x.dist_pct, 2)}%</td></tr>`;
   });
-  const lv = `<div class="sc"><table class="ft lvl"><thead><tr><th>價位</th><th class="l">來源</th><th class="l mh">類別</th><th>距參考價</th><th class="mh">%</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+  const lv = `<div class="sc"><table class="ft lvl"><thead><tr><th>價位</th><th class="l">來源</th><th class="l mh">類別</th><th>距基準</th><th class="mh">%</th></tr></thead><tbody>${rows.join("")}</tbody></table>
     <p class="fn">依價位由高到低。日盤高低收與結算價是近月台指期（${m.month || "-"}）${m.night ? "；夜盤高低是接在這個日盤之後的夜盤" : "；夜盤還沒開或還沒公布（早上 07:15 更新後會列入）"}。壓力／支撐取最近到期系列未平倉最大的買權／賣權履約價（同選擇權支撐壓力頁）；最大痛點是最近系列讓買方到期總價值最小的結算價；整數關卡每 ${num(500)} 點。「密集」：${num(60)} 點內還有其他種類的價位。超過 ±3σ 的價位不列。全部依固定規則計算，不是預測。</p></div>`;
   // 3 基差與價差
   const bh = b?.hist || [];
@@ -1578,7 +1581,7 @@ function renderMap() {
       <div><h3>距近月結算</h3><p class="big">${b.days_to_settle == null ? "-" : b.days_to_settle + " 天"}</p><p class="mute">${b.settle ? mdw(b.settle) + " 結算；接近結算日基差會收斂到 0" : ""}</p></div>
     </div><p class="fn">${esc(b.note)}。走勢圖為近 ${bh.length} 個交易日（每日存檔最多保留約 30 天）。</p>` : "";
   // 4 最大痛點
-  const mp = m.maxpain?.length ? `<div class="sc"><table class="ft"><thead><tr><th>到期</th><th>最大痛點</th><th>距參考價</th><th class="mh">總未平倉</th></tr></thead><tbody>${m.maxpain.map(x =>
+  const mp = m.maxpain?.length ? `<div class="sc"><table class="ft"><thead><tr><th>到期</th><th>最大痛點</th><th>距基準</th><th class="mh">總未平倉</th></tr></thead><tbody>${m.maxpain.map(x =>
     `<tr><td>${mdw(x.exp)}${x.kind}</td><td><b>${num(x.strike)}</b></td><td class="${cls(x.strike - ref)}">${ref == null || x.strike == null ? "-" : sg(Math.round(x.strike - ref))}</td><td class="mh">${num(x.oi)} 口</td></tr>`).join("")}</tbody></table>
     <p class="fn">最大痛點＝讓買方到期總價值（各履約價未平倉口數 × 價內點數）最小的結算價，常被當成賣方希望的結算位置。未平倉少的遠期系列參考性低；這是描述性的計算，沒有驗證過預測力。</p></div>` : "";
   // 5 總經事件
@@ -1919,7 +1922,8 @@ function homeItems(tr) {
 }
 // 明天的 ±1σ／±2σ 與最近的選擇權價位排在同一條軌上（data/map.json）
 function rail2(mp) {
-  const R = mp.range, lo = R.dn2 - R.sigma_pts * 0.2, hi = R.up2 + R.sigma_pts * 0.2, P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  const R = mp.range, lo = R.dn2 - R.sigma_pts * 0.2, hi = R.up2 + R.sigma_pts * 0.2, P = v => ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  const nm = mp.night?.moved_pts != null ? mp.night.close : null;   // 夜盤收只標位置（超出軌道就貼邊），不當中心
   const opt = mp.levels.filter(l => l.kind === "opt" || l.kind === "pain");
   const res = opt.filter(l => l.kind === "opt" && l.price > mp.ref).at(-1), sup = opt.find(l => l.kind === "opt" && l.price < mp.ref), pain = opt.find(l => l.kind === "pain");
   const tag = l => l.kind === "pain" ? "痛點" : l.label.startsWith("壓力") ? "壓力" : "支撐";
@@ -1930,6 +1934,7 @@ function rail2(mp) {
   ${[[R.dn2, "−2σ"], [R.dn1, "−1σ"], [R.up1, "+1σ"], [R.up2, "+2σ"]].map(([v, t]) => `<span class="tk" style="left:${P(v)}"></span><span class="rlb rbot" style="left:${P(v)}">${t}</span>`).join("")}
   ${lab.map(l => `<span class="tk o" style="left:${P(l.price)}"></span>`).join("")}
   ${groups.map((g, i) => `<span class="rlb rtop${i % 2 ? " r2" : ""}" style="left:${P(g.reduce((a, l) => a + l.price, 0) / g.length)}">${g.map(l => `${tag(l)} ${num(l.price)}`).join("・")}</span>`).join("")}
+  ${nm != null ? `<span class="ngt" style="left:${P(nm)}"></span><span class="ngtl" style="left:${P(nm)}">夜 ${num(mp.night.close)}</span>` : ""}
   <span class="now" style="left:${P(mp.ref)}"></span><span class="nowl" style="left:${P(mp.ref)}">${num(mp.ref)}</span></a>`;
 }
 const pill2 = lean => lean == null ? `<span class="mute">—</span>` : lean > 0 ? `<span class="pl up">▲ 多</span>` : lean < 0 ? `<span class="pl down">▼ 空</span>` : `<span class="pl mid">● 中</span>`;
@@ -1944,11 +1949,11 @@ function renderHome() {
   const fxs = fx && fx.fut_d ? `外資台指期淨${fx.fut < 0 ? "空" : "多"}單${(fx.fut < 0) === (fx.fut_d < 0) ? "增加" : "減少"} ${num(Math.abs(fx.fut_d))} 口` : "";
   const finP = fin ? rank2(fin.all, fin.val) : null, fins = finP == null ? "" : `融資餘額在近 ${fin.all.length} 日的第 ${finP} 百分位${finP <= 20 ? "（低檔）" : finP >= 80 ? "（高檔）" : ""}`;
   const deck = [verdict, fxs, fins].filter(Boolean).join("；");
-  const lead = okMap ? `台指期收 <em>${num(mp.ref)}</em>，預估明天一個標準差落在 ${num(mp.range.dn1)} 到 ${num(mp.range.up1)}。`
+  const lead = okMap ? `台指期結算 <em>${num(mp.ref)}</em>，預估明天一個標準差落在 ${num(mp.range.dn1)} 到 ${num(mp.range.up1)}。`
     : f ? `台指期收 <em>${num(f.index?.close ?? f.market?.[0]?.close)}</em>。` : `加權指數 <em>${num(d.market_breadth?.twse.index, 2)}</em>。`;
   const lede = `<div class="lede"><p class="kick">盤後摘要・依固定規則組句・股票 ${md(d.date)}${f ? `・期貨 ${md(f.date)}` : ""}</p><h1 class="lead">${lead}</h1>
     ${deck ? `<p class="deck">${deck}。</p>` : ""}<p class="how">這段文字由固定規則把當天數字組成句子，不是預測，也不構成投資建議。</p>
-    ${okMap ? rail2(mp) + `<p class="side2"><span>灰帶：±1σ／±2σ（台指 VIX ${num(mp.range.vix, 2)} 換算）</span><span>藍：選擇權價位・點進去看交易地圖</span></p>` : ""}</div>`;
+    ${okMap ? rail2(mp) + `<p class="side2"><span>灰帶：以 ${md(mp.fut_date)} 日盤結算價為中心的 ±1σ／±2σ（台指 VIX ${num(mp.range.vix, 2)} 換算）${mp.night ? `；${nightTxt(mp.night)}` : ""}</span><span>藍：選擇權價位・點進去看交易地圖</span></p>` : ""}</div>`;
   const strips = items ? `<div class="sts">${items.map(strip2).join("")}</div><p class="fn">位置條：點＝今天在近 60 個交易日的百分位（等距 0～100），淡點＝前 4 天；兩端深色是前後 10%。數值區間寫在條下方，右邊小圖是近 20 日。</p>`
     : `<div class="empty">${tr?.error ? "趨勢資料尚未產生" : "載入中…"}</div>`;
   const names = ["現貨籌碼", "期權籌碼", "市場廣度", "情緒槓桿", "指數位置"];
@@ -2001,7 +2006,8 @@ function ladder2(M) {
    ${left.map(l => `<span class="lv l" style="top:${y(l.price)}px"></span>`).join("")}${right.map(l => `<span class="lv r" style="top:${y(l.price)}px"></span>`).join("")}
    ${place(left).map(([l, t]) => `<span class="tx l" style="top:${t}px"><b>${num(l.price)}</b>${lab(l)} ${dd(l)}</span>`).join("")}
    ${place(right).map(([l, t]) => `<span class="tx r" style="top:${t}px"><b>${num(l.price)}</b>${lab(l)} ${ex(l) ? `<i>${esc(ex(l))}</i>` : ""} ${dd(l)}</span>`).join("")}
-   <span class="rref" style="top:${y(M.ref)}px"></span><span class="rrefl" style="top:${y(M.ref)}px">${num(M.ref)}</span></div>
+   ${M.night?.moved_pts != null && M.night.close >= lo && M.night.close <= hi ? `<span class="rngt" style="top:${y(M.night.close)}px"></span><span class="rngtl" style="top:${y(M.night.close)}px">夜 ${num(M.night.close)}</span>` : ""}
+   <span class="rref" style="top:${y(M.ref)}px"></span><span class="rrefl" style="top:${y(M.ref)}px">基準 ${num(M.ref)}</span></div>
    <p class="side2"><span>← σ 區間・整數關卡（黃＝60 點內有不同種類價位）</span><span>選擇權壓力支撐・痛點 →</span></p></div>`;
 }
 
