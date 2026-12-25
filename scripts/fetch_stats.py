@@ -21,6 +21,7 @@ n < MIN_N 時網頁標「樣本不足」。全部是描述性統計，不是預�
 import csv
 import json
 import math
+import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -142,13 +143,105 @@ def update_daily(latest, warn):
     write_csv("daily.csv", DAILY_COLS, rows)
 
 
+# ---------- 美股交易日 ----------
+NY_TZ = "America/New_York"
+# 美股（紐約證交所）規則休市日之外的臨時休市（國葬等）。費城半導體指數只在這些日子以外交易；NQ 期貨休市日也常有一根縮短的 K 棒，
+# 不能拿 NQ 有沒有資料判斷美股有沒有開。
+NYSE_SPECIAL_CLOSED = {"2025-01-09": "卡特國葬"}
+# 各欄：(收盤 時, 分)、(下一個交易日開盤 時, 分 或 None)。NQ 期貨 17:00 收盤、17:00～18:00 休市、18:00 開下一個交易日的盤；
+# 費半指數 16:00 收盤（留 15 分鐘讓 Yahoo 寫入正式收盤）
+US_CLOSE = {"NQ": ((17, 0), (18, 0)), "SOX": ((16, 15), None)}
+
+
+def _easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e, f = b // 4, b % 4, (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    return date(y, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def nyse_holidays(y):
+    """紐約證交所規則休市日：元旦（週六不補、週日補週一）、金恩、總統、耶穌受難日、陣亡將士、六月節（2022 起）、獨立、勞動、感恩、聖誕；
+    週六放假提前到週五、週日延到週一"""
+    def nth(m, wd, n):
+        d = date(y, m, 1)
+        return d + timedelta((wd - d.weekday()) % 7 + 7 * (n - 1))
+
+    def last(m, wd):
+        d = (date(y, m + 1, 1) if m < 12 else date(y + 1, 1, 1)) - timedelta(1)
+        return d - timedelta((d.weekday() - wd) % 7)
+
+    def obs(d):
+        return d - timedelta(1) if d.weekday() == 5 else d + timedelta(1) if d.weekday() == 6 else d
+    h = {nth(1, 0, 3), nth(2, 0, 3), _easter(y) - timedelta(2), last(5, 0), obs(date(y, 7, 4)), nth(9, 0, 1), nth(11, 3, 4), obs(date(y, 12, 25))}
+    nd = date(y, 1, 1)
+    if nd.weekday() != 5:
+        h.add(obs(nd))
+    if y >= 2022:
+        h.add(obs(date(y, 6, 19)))
+    return {d.isoformat() for d in h} | {d for d in NYSE_SPECIAL_CLOSED if d.startswith(str(y))}
+
+
+def us_trading_day(d):
+    return d.weekday() < 5 and d.isoformat() not in nyse_holidays(d.year)
+
+
+def _next_weekday(d):
+    d += timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
+def _prev_weekday(d):
+    d -= timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def completed_bars(res, col, now=None):
+    """Yahoo 日 K → {日期: 收盤}，只留已收盤的。
+    - 日期歸屬：期貨（NQ）紐約 18:00（下一個交易日開盤）以後的時間戳算「下一個工作日」（週五 18:00 以後、週六日不會有，
+      週日晚上開盤的即時 K 記到週一）；18:00 以前、包含 17:00:00 收盤那一刻，都算當天。費半一律算當天。
+    - 已收盤：最後一個已收盤的交易日＝今天（平日且已過收盤時間）或前一個工作日；比它晚的（還在交易中、或還沒開始）整根丟掉，
+      避免把盤中價當收盤價存進存檔。美股休市日 Yahoo 不會有那天的 K，不影響判斷。
+    回傳 (已收盤, 丟掉的日期清單)"""
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(NY_TZ)
+    (ch, cm), roll = US_CLOSE[col]
+    now = (now or _dt.now(tz)).astimezone(tz)
+    today = now.date()
+    done = today if today.weekday() < 5 and (now.hour, now.minute) >= (ch, cm) else _prev_weekday(today)
+
+    def session(t):
+        if roll and (t.hour, t.minute) >= roll:
+            return _next_weekday(t.date())
+        return t.date()
+    got, dropped = {}, []
+    for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0].get("close") or []):
+        if c is None:
+            continue
+        d = session(_dt.fromtimestamp(t, tz))
+        if d > done:
+            dropped.append(d.isoformat())
+            continue
+        got[d.isoformat()] = round(c, 2)
+    return got, dropped
+
+
 def weekend_dates(rows, col):
     """存檔裡某欄有值、日期卻是週六日的列（美股沒有週末交易日；出現就是日期換算錯了）"""
     return sorted(d for d, r in rows.items() if r.get(col) and date.fromisoformat(d).weekday() >= 5)
 
 
 def update_us(warn, errors):
-    """每次以 Yahoo 回傳的整段（2 年）重寫該欄：抓到的範圍內，存檔有、這次沒有的日期一律清掉，
+    """每次以 Yahoo 回傳的整段（2 年）重寫該欄：抓到的範圍內，存檔有、這次沒有的日期一律清掉（含上次存進來、這次判定還在交易中的那天），
     避免舊的錯誤日期和新的正確日期並存。出現週末日期就不寫這一欄，並列入 errors（讓排程失敗）。"""
     import fetch_world
     rows = read_csv("us_daily.csv")
@@ -157,10 +250,9 @@ def update_us(warn, errors):
         try:
             j = fetch_world.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym.replace('^', '%5E').replace('=', '%3D')}?range=2y&interval=1d")
             res = j["chart"]["result"][0]
-            got = {}
-            for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0].get("close") or []):
-                if c is not None:
-                    got[fetch_world.bar_date(t, res["meta"], "America/New_York")] = round(c, 2)
+            got, dropped = completed_bars(res, col)
+            if dropped:
+                print(f"美股日收盤（{sym}）還在交易中、不存：{', '.join(dropped)}", file=sys.stderr)
             if not got:
                 raise RuntimeError("沒有收盤資料")
             bad = weekend_dates({d: {col: v} for d, v in got.items()}, col)
@@ -281,28 +373,47 @@ def corr(xs, ys):
 
 
 def night_us_stats(tx):
-    """夜盤 D（D 前一個交易日晚上開盤）對應美股「D 之前最近一個美股交易日」的收盤對收盤報酬。
-    美股交易日只用 NQ 與 SOX 都有收盤的日子，兩欄用同一組日期（某欄缺值時不會拿到隔更遠的一天，也不會因此少算）。
+    """夜盤 D（D 前一個交易日 d0 晚上開盤、D 早上收盤）對應「同一晚」的美股：紐約日期 d0 的收盤對前一個美股交易日收盤的報酬
+    （台北 15:00～05:00＝紐約 d0 凌晨～收盤後）。
+    - d0 美股休市（紐約證交所休市日）：那一晚沒有美股報酬，跳過，記為 us_closed
+    - d0 或前一個美股交易日該欄沒有收盤：跳過、不往前找別天，記為 missing（列出日期）
+    舊版用「存檔裡 D 之前、兩欄都有收盤的最近兩天」：某欄缺一天會往前配到更早的美股日（2026-12-23 那對就配到 12/18→12/21），
+    台股連假時也會配到連假期間的美股日。
     存檔出現週末日期（日期換算錯）就不算，回傳 error，網頁顯示原因。"""
     us = read_csv("us_daily.csv")
     bad = {c: weekend_dates(us, c) for c in ("NQ", "SOX")}
     if any(bad.values()):
         return {"error": "美股存檔有週末日期（" + "、".join(f"{c} {len(v)} 筆" for c, v in bad.items() if v) + "），日期換算有誤，暫不計算"}
-    days = sorted(d for d, r in us.items() if fl(r.get("NQ")) and fl(r.get("SOX")))
-    out = {"days_from": days[0] if days else None, "days_to": days[-1] if days else None}
+    out = {"days_from": min(us) if us else None, "days_to": max(us) if us else None}
+
+    def prev_us(d):
+        d -= timedelta(days=1)
+        while not us_trading_day(d):
+            d -= timedelta(days=1)
+        return d
     for col in ("NQ", "SOX"):
-        xs, ys = [], []
+        xs, ys, closed, missing = [], [], 0, []
         for (d0, a), (d1, b) in zip(tx, tx[1:]):
             nc, pc = fl(b.get("night_close")), fl(a.get("day_close"))
             if nc is None or pc is None or b.get("night_month") != a.get("month"):
                 continue
-            prev = [u for u in days if u < d1]
-            if len(prev) < 2:
+            u1 = date.fromisoformat(d0)
+            if us and u1.isoformat() < min(us):
                 continue
-            u1, u0 = fl(us[prev[-1]][col]), fl(us[prev[-2]][col])
-            xs.append((u1 / u0 - 1) * 100)
+            if not us_trading_day(u1):
+                closed += 1
+                continue
+            u0 = prev_us(u1)
+            c1, c0 = fl((us.get(u1.isoformat()) or {}).get(col)), fl((us.get(u0.isoformat()) or {}).get(col))
+            if not c1 or not c0:
+                missing.append(u1.isoformat() if not c1 else u0.isoformat())
+                continue
+            xs.append((c1 / c0 - 1) * 100)
             ys.append((nc / pc - 1) * 100)
-        out[col] = corr(xs, ys)
+        r = corr(xs, ys)
+        if r is not None:
+            r.update({"us_closed": closed, "missing": len(missing), "missing_dates": missing[-10:]})
+        out[col] = r
     return out
 
 
