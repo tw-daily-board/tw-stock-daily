@@ -46,6 +46,16 @@ UA = {
 
 CTX = {}   # build() 抓到、後面步驟還要用的資料（例如 FMTQIK 交易日清單）
 DAYTRADE_DEADLINE = 0.0   # 21:00（margin）由 main() 設成等待期限：當沖觀察遇到網路暫時錯誤時在期限內每 10 分鐘重試
+# 來源抓取失敗、改沿用舊資料的項目（(名稱, 原因, 是否每班都要失敗)）。最後讓這次執行失敗並發失敗通知：
+# 舊版手動執行不檢查任何資料，2026-12-25 期交所 403 把 60 天期貨趨勢蓋成空白，執行卻顯示成功
+DEGRADED = []
+
+
+def degraded(label, e, always=True):
+    """記一筆「來源失敗、沿用舊資料」。always=False：只有一般手動執行才讓流程失敗
+    （排程的股票／期貨資料另由 check_required 依該班負責的項目判斷，15:15 股票本來就還沒出）"""
+    warn(label, e)
+    DEGRADED.append((label, f"{type(e).__name__}: {e}" if isinstance(e, BaseException) else str(e), always))
 
 
 class NotReady(RuntimeError):
@@ -584,8 +594,11 @@ def run_pre(today, require):
     now = lambda: datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")  # noqa: E731
     while True:
         try:
-            fetch_pre.write(fetch_pre.build(today, now(), warn, fallback="pre" not in require,
-                                            may_wait=lambda: time.time() + 300 < deadline))
+            p = fetch_pre.build(today, now(), warn, fallback="pre" not in require,
+                                may_wait=lambda: time.time() + 300 < deadline, prev=fetch_pre.read("pre.json"))
+            fetch_pre.write(p)
+            for k, f in (p.get("failed") or {}).items():
+                DEGRADED.append((f"盤前{fetch_pre.SECTION_NAME[k]}抓取失敗（網頁改顯示 {f.get('prev_night') or '-'} 的舊資料）", f["error"], True))
             print(f"OK 盤前 {today}")
             update_map(fetch_calendar=True)
             return
@@ -609,7 +622,9 @@ def run_pre(today, require):
 def update_map(fetch_calendar=False):
     """今日交易地圖（data/map.json）：用已寫好的 latest.json、pre.json、trend.json 等計算；失敗只警告"""
     import fetch_map
-    fetch_map.update(warn, get_json if fetch_calendar else None)
+    msg = fetch_map.update(warn, get_json if fetch_calendar else None)
+    if msg:
+        DEGRADED.append(("今日交易地圖沿用舊版", msg, True))
 
 
 def warn(title, e):
@@ -654,7 +669,7 @@ def attach_fut(out, old):
                 print(f"期貨資料抓取失敗（網路），5 分鐘後重試：{e}", file=sys.stderr)
                 time.sleep(300)
                 continue
-            warn(f"台指期資料未更新（保留 {old and old['date']}）", e)
+            degraded(f"台指期資料抓取失敗（保留 {old and old['date']}）", e, always=False)
         out["fut"] = old
         return
 
@@ -747,6 +762,7 @@ def main():
         print(f"手動執行（auto）：這次跑 {'盤前' if mode == 'pre' else '盤後完整更新'}")
     if mode == "pre":
         run_pre(today, require)
+        raise_degraded(require)
         return
     started = time.time()
     try:
@@ -793,7 +809,7 @@ def main():
             # 舊版這裡整支程式直接結束、latest.json 不寫，網頁還寫「尚未公布」（2026-12-17 17:00 櫃買 522）
             if old is None:
                 raise
-            warn("股票資料抓取失敗，沿用舊資料", e)
+            degraded("股票資料抓取失敗，沿用舊資料", e, always=False)
             out, fresh, stock_error = old, False, str(e)
             break
     # 網頁用：股票資料沒更新時，分清楚是「尚未公布」還是「抓取失敗」
@@ -807,14 +823,27 @@ def main():
     import fetch_signals
     import fetch_trend
     margin_wait = int(os.environ.get("MARGIN_WAIT_MINUTES", "0"))
-    chips, chips_err = fetch_signals.load(get_json, out, REQUEST_GAP, margin_wait, warn)
+    chips_failed = []
+
+    def chips_fail(t, e):
+        chips_failed.append(t)
+        degraded(t + "（短線訊號少了籌碼幾項）", e, always=False)
+    chips, chips_err = fetch_signals.load(get_json, out, REQUEST_GAP, margin_wait, chips_fail)
     trend = None
     if fresh and CTX.get("turnover"):
         try:
-            trend = fetch_trend.build(get_json, CTX["turnover"], today, REQUEST_GAP, warn)
+            prev = json.loads(fetch_trend.OUT.read_text())
+        except (OSError, ValueError):
+            prev = None
+        try:
+            trend = fetch_trend.build(get_json, CTX["turnover"], today, REQUEST_GAP, warn, prev=prev,
+                                      now=datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"))
             fetch_trend.write(trend)
+            for g, f in (trend.get("failed") or {}).items():
+                gap_txt = f"，{'、'.join(f['missing'])} 空白" if f["missing"] else ""
+                DEGRADED.append((f"趨勢{fetch_trend.GROUP_NAME[g]}抓取失敗（沿用到 {f['filled_to']}{gap_txt}）", f["error"], True))
         except Exception as e:  # noqa: BLE001
-            warn("趨勢資料未更新", e)
+            degraded("趨勢資料未更新（沿用上一版）", e)
     if trend is None:
         try:
             trend = json.loads(fetch_trend.OUT.read_text())
@@ -825,17 +854,27 @@ def main():
         update_sbl(out, started + 60 * margin_wait, "margin" in require)
     try:
         out["signals"] = fetch_signals.compose(out, chips, chips_err, trend)
+        # 今天這一列因來源失敗而空白的趨勢欄位：訊號照樣算（少那幾項），但標明缺了什麼，不把舊值當今天的資料
+        miss = [fetch_trend.GROUP_NAME[g] for g, f in ((trend or {}).get("failed") or {}).items() if out["date"] in f["missing"]]
+        if miss:
+            out["signals"]["missing"] = miss
     except Exception as e:  # noqa: BLE001
         warn("綜合訊號未更新", e)
         out["signals"] = (old or {}).get("signals")
     (DATA / "latest.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
-    if fresh:
+    # 這一天的訊號因來源失敗而缺項、而這一天已經有存檔：不覆蓋（例：休市日手動補跑重算前一個交易日，來源壞掉時會把完整的存檔換成殘缺的）。
+    # 失敗但舊值補齊、訊號沒缺項時照常寫（21:00 融資班要補上當天的融資資料）
+    hurt = bool((out.get("signals") or {}).get("missing")) or bool(chips_failed)
+    keep = fresh and not (hurt and (DATA / "history" / f"{out['date'].replace('-', '')}.json").exists())
+    if fresh and not keep:
+        print(f"這次有來源失敗，{out['date']} 的歷史存檔與每日存檔維持原樣", file=sys.stderr)
+    if keep:
         save_history(out)
     update_map(fetch_calendar=True)
     # 研究統計與長期存檔：21:00 融資班與手動執行才連線補台指期日 K、美股收盤（一天一次就夠），其他班只重算
     import fetch_stats
     import fetch_trend
-    stat_errs = fetch_stats.update(warn, fetch_trend.csv_rows, out if fresh else None, today, fetch=("margin" in require or not require))
+    stat_errs = fetch_stats.update(warn, fetch_trend.csv_rows, out if keep else None, today, fetch=("margin" in require or not require))
     print(f"OK {out['date']}{'' if fresh else '（沿用舊股票資料）'} fut={out['fut'] and out['fut']['date']}")
     # 已抓到的資料照常寫入（workflow 仍會提交與部署），但排程負責的資料缺了就讓流程失敗
     errs = check_required(require, out, today)
@@ -845,7 +884,21 @@ def main():
         print(f"::notice title=臨時休市::{today} 證交所與期交所都沒有資料，判定為臨時休市（不在假日表上），不視為錯誤")
         errs = []
     if errs or stat_errs:
-        raise RuntimeError("；".join(errs + stat_errs))
+        raise RuntimeError("；".join(errs + stat_errs + degraded_msgs(require)))
+    raise_degraded(require)
+
+
+def degraded_msgs(require):
+    return [f"{label}：{why[:160]}" for label, why, always in DEGRADED if always or not require]
+
+
+def raise_degraded(require):
+    """資料照常寫入、提交、部署之後，有來源失敗就讓流程失敗（發失敗通知、網頁顯示最近一次更新失敗）"""
+    msgs = degraded_msgs(require)
+    if msgs:
+        for m in msgs:
+            print("::error title=來源失敗，沿用舊資料::" + m[:500].replace("\n", " "))
+        raise RuntimeError("來源抓取失敗、已沿用舊資料：" + "；".join(msgs))
 
 
 def write_status(ok, error=None):
