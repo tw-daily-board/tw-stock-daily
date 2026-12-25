@@ -270,7 +270,8 @@ function renderSignals(s) {
   };
   const sum = term => { const t = s.terms[term]; return `<span class="sgs"><b class="${vcls(t.verdict)}">${t.verdict}</b>・${t.bull} 多 ${t.bear} 空</span>`; };
   const dates = [`股票 ${s.date}`, s.fut_date && `期貨 ${s.fut_date}`, `融資融券 ${s.chips_date || "尚未公布"}`, `趨勢 ${s.trend_date || "-"}`].filter(Boolean).join("・");
-  return `<h2 class="sec">綜合分析（${s.date}）</h2><div class="sc opt">
+  const miss = s.missing?.length ? `<p class="behind"><b class="neg">${s.missing.join("、")}今天抓取失敗，中期訊號少了這幾項（不拿前一天的數字頂替）。</b></p>` : "";
+  return `<h2 class="sec">綜合分析（${s.date}）</h2><div class="sc opt">${miss}
     <div class="sr">${termBox(s.terms.short)}${termBox(s.terms.mid)}
       <div><h3>資料日期</h3><p>${dates}</p><p class="mute">產出時間 ${s.generated_at.replace("T", " ").slice(0, 16)}</p>
         <p class="mute">判讀方式：先把每個面向內的計分項目加總，得出該面向偏多、偏空或中性；偏多與偏空的面向數相差 2 個以上，才判為偏多或偏空，否則為多空互見。</p></div>
@@ -748,9 +749,22 @@ function renderPre() {
     `<div class="w2"><div>` + ftable(`期貨夜盤（近月，${md(nd)} 交易日）`, ["合約", "收盤", "漲跌", "漲跌幅", "最高", "最低", "成交量"], night,
       nightNote + `<p class="fn">夜盤為前一個交易日 15:00～隔天 05:00；期交所把它記在下一個交易日（遇到休市會跳過，例如週五晚上的夜盤記在週一）。漲跌相對前一個交易日的結算價（不是日盤收盤價）。手機版不顯示最高、最低。</p>`, "ngt") + `</div><div>` +
     ftable("匯率（期交所每日外幣參考匯率）", ["", ...fxd.map(md), "較前日"], fx,
-      `<p class="fn">每日外幣參考匯率為前一個交易日的資料；美元／新台幣數字變大＝新台幣貶值。手機版只顯示最近 3 天。</p>`, "fxt") + `</div></div>` + nightInstHtml(p.night_inst, nd) + stockNightHtml(p.stock_night, nd) + arbWatchHtml(p.arb) + worldHtml(p.world) + news;
+      `<p class="fn">每日外幣參考匯率為前一個交易日的資料；美元／新台幣數字變大＝新台幣貶值。手機版只顯示最近 3 天。</p>`, "fxt") + `</div></div>` + preSection(p, "night_inst", nd, nightInstHtml) + preSection(p, "stock_night", nd, stockNightHtml) + arbWatchHtml(p.arb) + preSection(p, "world", nd, worldHtml) + news;
 }
 
+// 盤前三段（夜盤三大法人、股票期貨夜盤、國際市場）：抓取失敗時 pre.json 的欄位是 null，舊資料在 failed[欄位]，
+// 照樣畫出來但標明是哪一天的舊資料，不和「尚未公布」混在一起
+const PRE_SEC = { night_inst: "夜盤三大法人", stock_night: "股票期貨夜盤", world: "國際市場" };
+function preSection(p, key, nd, fn) {
+  const f = p.failed?.[key];
+  if (!f) return fn(p[key], nd);
+  const at = (f.at || "").replace("T", " ").slice(5, 16);
+  const note = `<p class="behind"><b class="neg">${PRE_SEC[key]}在 ${at} 抓取失敗${f.prev ? `，下面是 ${f.prev_night ? md(f.prev_night) + " 交易日" : "上一次"}的舊資料，不是今天的` : "，也沒有舊資料可以顯示"}。</b></p>`;
+  if (!f.prev) return `<h2 class="sec">${PRE_SEC[key]}</h2><div class="sc opt">${note}</div>`;
+  const html = fn(f.prev, f.prev_night || nd);
+  const i = html.indexOf('<div class="sc');
+  return i < 0 ? note + html : html.slice(0, html.indexOf(">", i) + 1) + note + html.slice(html.indexOf(">", i) + 1);
+}
 // 盤前：期現價差留意（前一交易日 17:00 股票期貨流程的判斷）
 function arbWatchHtml(a) {
   if (!a) return "";
@@ -1205,6 +1219,17 @@ function trValue(c, r) {
   const v = keys.map((k, i) => r[k] == null ? null : `${c.names ? `<span class="mute2">${c.names[i]}</span> ` : ""}<b>${c.f(r[k])}</b>`);
   return `<span class="mute2">${mdw(r.date)}</span> ` + (v.every(x => x == null) ? '<span class="mute2">當天尚無資料</span>' : v.map(x => x ?? "-").join("　")) + (c.sub && c.sub(r) ? ` <span class="mute2">${c.sub(r)}</span>` : "");
 }
+// 來源抓取失敗、沿用上一版同一天數字的趨勢欄位（data/trend.json 的 failed）：大聲標示，不讓舊數字看起來像剛更新
+const TR_FAIL = { fut: "外資台指淨未平倉、散戶多空比", pc: "P/C 比", vix: "台指 VIX" };
+function trendFailNote(t, groups = Object.keys(TR_FAIL)) {
+  const f = t?.failed || {};
+  const xs = groups.filter(g => f[g]).map(g => {
+    const x = f[g], at = (x.at || "").replace("T", " ").slice(5, 16);
+    return `${TR_FAIL[g]}在 ${at || "最近一次更新"} 抓取失敗：數字沿用上一版，最後到 ${x.filled_to ? md(x.filled_to) : "-"}` +
+      (x.missing?.length ? `，${x.missing.map(md).join("、")} 空白（不拿前一天的數字頂替）` : "") + `。下一班排程會再抓。`;
+  });
+  return xs.length ? `<p class="behind"><b class="neg">${xs.join("<br>")}</b></p>` : "";
+}
 function renderTrend() {
   const t = need("trend", ["trend"]);
   if (!t) return '<div class="empty">載入中…</div>';
@@ -1221,7 +1246,7 @@ function renderTrend() {
   return `<h2 class="sec">走勢對照（近 ${rows.length} 個交易日，至 ${t.date}）</h2><div class="sc opt">
     <nav class="optnav">${[20, 60].map(d => btn("data-td", d, `近 ${d} 日`, trState.days === d)).join("")}</nav>
     <p class="mute">點或滑過任一張圖，所有圖會標出同一天並顯示當天數字。外資買賣超、騰落線與指數放在不同圖、同一條日期軸，方便上下對照。散戶多空比走勢在「台指期」頁，台指 VIX 走勢在「選擇權支撐壓力」頁。</p>
-    <div class="tgrid">${charts}</div>${tbl}
+    ${trendFailNote(t)}<div class="tgrid">${charts}</div>${tbl}
     <p class="fn">資料來源：證交所（加權指數、外資買賣超、融資、漲跌家數）、櫃買中心（上櫃融資、漲跌家數）、期交所（外資台指期淨未平倉＝外資及陸資在臺股期貨的多空未平倉淨額；散戶多空比＝（全市場未平倉－法人多單）與（全市場未平倉－法人空單）之差÷全市場未平倉；P/C 比＝賣權未平倉÷買權未平倉）。騰落線從圖上第一天起累計，只看形狀，不看絕對值。融資餘額約晚上 9 點公布，下午時當天會先空著。</p></div>`;
 }
 function bindTrend(box, charts = TR_CHARTS, rows = null) {
@@ -1264,7 +1289,7 @@ function renderVol() {
       <div><h3>20 日歷史波動率</h3><p class="big">${last.hv20 == null ? "-" : num(last.hv20, 2) + "%"}</p><p class="mute hm">加權指數近 20 日實際漲跌幅的年化標準差</p></div>
       <div><h3>VIX－歷史波動率</h3><p class="big">${gap == null ? "-" : sg(gap, 2)}</p><p class="mute hm">${gap == null ? "" : gap > 0 ? "選擇權隱含的波動高於實際波動：市場在付較高的保險費（偏恐慌）" : "隱含波動低於實際波動：市場相對安心"}</p></div>
     </div>
-    <div class="tgrid one">${trChart(VIX_CHART, rows, W, 0)}</div>
+    ${trendFailNote(t, ["vix"])}<div class="tgrid one">${trChart(VIX_CHART, rows, W, 0)}</div>
     <p class="fn">台指 VIX：期交所「臺指選擇權波動率指數」，依 CBOE VIX 編製公式，以近月與次近月臺指選擇權價格計算未來 30 天的預期年化波動。數字越高代表市場預期波動越大、通常也越恐慌。歷史波動率由本站用加權指數每日漲跌計算（近 20 日對數報酬標準差 × √252）。點或滑過圖看當天數字。</p></div>`;
 }
 let trResize = null;
@@ -1299,7 +1324,7 @@ function retailChart() {
   const rows = store.trend && !store.trend.error ? volRows() : null;
   if (!rows) return "";
   const W = Math.max(250, Math.min(900, (document.querySelector(".scroll")?.clientWidth || 360) - 28 - 26));
-  return `<h2 class="sec">散戶多空比走勢圖（近 ${rows.length} 個交易日，至 ${rows.at(-1).date}）</h2><div class="sc opt"><div class="tgrid one">${trChart(RETAIL_CHART, rows, W, 0)}</div>
+  return `<h2 class="sec">散戶多空比走勢圖（近 ${rows.length} 個交易日，至 ${rows.at(-1).date}）</h2><div class="sc opt">${trendFailNote(store.trend, ["fut"])}<div class="tgrid one">${trChart(RETAIL_CHART, rows, W, 0)}</div>
     <p class="fn">點或滑過圖看當天數字。資料日是股票交易日（data/trend.json），15:15 期貨更新後當天的點要等 17:00 那班才會加上；當天數字看上方表格。</p></div>`;
 }
 function renderFut(f) {

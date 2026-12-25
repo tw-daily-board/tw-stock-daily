@@ -9,7 +9,8 @@
   - 台指 VIX  期交所「臺指選擇權波動率指數」每月檔（每日收盤值，可下載前 3 個月）
   - 20 日歷史波動率  由加權指數每日漲跌自己算：近 20 日對數報酬的標準差 × √252（年化 %）
 每日的現貨資料先讀 data/chips/、data/market/ 快取，沒有才回補，結果存在 data/trend/YYYYMMDD.json（保留 TREND_DAYS 天）；
-期交所的資料每次用區間查詢重抓（約 13 次請求）。當天還沒公布的項目留空，不用替代數字。輸出 data/trend.json。
+期交所的資料每次用區間查詢重抓（約 13 次請求）。當天還沒公布的項目留空，不用替代數字。
+期交所某一組抓取失敗時，那組欄位沿用上一版 trend.json「同一天」的值，並在 failed 寫明（網頁顯示過期）。輸出 data/trend.json。
 """
 import json
 import math
@@ -189,35 +190,58 @@ def hv(turnover, i, n=HV_DAYS):
     return round(statistics.stdev(rets) * math.sqrt(252) * 100, 2)
 
 
-def build(get_json, turnover, today, gap, warn):
-    """turnover：FMTQIK（舊→新，含加權指數）；也是交易日清單"""
+# 期交所三組資料：各自獨立抓，一組失敗不連累其他組
+FUT_GROUPS = {"fut": ("fi_oi", "MTX", "TMF"), "pc": ("pc_oi", "pc_vol"), "vix": ("vix",)}
+GROUP_NAME = {"fut": "外資台指淨未平倉／散戶多空比", "pc": "P/C 比", "vix": "台指 VIX"}
+
+
+def build(get_json, turnover, today, gap, warn, prev=None, now=None):
+    """turnover：FMTQIK（舊→新，含加權指數）；也是交易日清單。
+    prev：上一版 trend.json。期交所某一組資料「抓取失敗」（例外）時，那組欄位改用 prev 裡「同一天」的值，
+    並記在 failed：舊版直接寫 null，60 天全部被蓋掉（2026-12-25 手動補跑，期交所回 403）。
+    只補同一天的舊值，不會拿前一天的數字頂替今天；prev 也沒有的日期維持空白。
+    來源正常但本來就沒有值（當天還沒公布）不算失敗，照舊留空。"""
     tv = turnover[-TREND_DAYS:]
     dates = [date.fromisoformat(r["date"]) for r in reversed(tv)]
     spot = load_spot(get_json, dates, date.fromisoformat(tv[-1]["date"]) if tv[-1]["date"] == today.isoformat() else None, gap, warn)
-    fut, pc = {}, {}
-    try:
-        fut = fut_range(dates[-1], dates[0])
-        pc = pc_range(dates[-1], dates[0])
-    except Exception as e:  # noqa: BLE001
-        warn("趨勢期貨資料未更新", e)
-    vix = {}
-    try:
-        vix = vix_range(dates[-1], dates[0])
-    except Exception as e:  # noqa: BLE001
-        warn("台指 VIX 未更新", e)
+    got, failed = {}, {}
+    for g, fn in (("fut", fut_range), ("pc", pc_range), ("vix", vix_range)):
+        try:
+            got[g] = fn(dates[-1], dates[0])
+        except Exception as e:  # noqa: BLE001
+            warn(f"趨勢{GROUP_NAME[g]}抓取失敗（沿用上一版同一天的值）", e)
+            got[g] = None
+            failed[g] = {"error": f"{type(e).__name__}: {e}"[:300], "at": now}
+    old = {r["date"]: r for r in (prev or {}).get("rows", [])}
     off = len(turnover) - len(tv)
     rows, adl = [], 0
     for j, r in enumerate(tv):
         s = spot.get(r["date"]) or {}
         net = s["up"] - s["down"] if s else None
         adl = adl + net if net is not None else adl
-        rows.append({"date": r["date"], "index": r["index"], "change": r["change"], "value": r["value"],
-                     "fi": s.get("fi"), "fin_amt": s.get("fin_amt"), "up": s.get("up"), "down": s.get("down"),
-                     "net": net, "adl": adl if net is not None else None,
-                     **{k: (fut.get(r["date"]) or {}).get(k) for k in ("fi_oi", "MTX", "TMF")},
-                     **{k: (pc.get(r["date"]) or {}).get(k) for k in ("pc_oi", "pc_vol")},
-                     "vix": vix.get(r["date"]), "hv20": hv(turnover, off + j)})
-    return {"date": tv[-1]["date"], "days": len(rows), "rows": rows}
+        row = {"date": r["date"], "index": r["index"], "change": r["change"], "value": r["value"],
+               "fi": s.get("fi"), "fin_amt": s.get("fin_amt"), "up": s.get("up"), "down": s.get("down"),
+               "net": net, "adl": adl if net is not None else None, "hv20": hv(turnover, off + j)}
+        for g, keys in FUT_GROUPS.items():
+            if got[g] is not None:
+                src = got[g].get(r["date"])
+                if g == "vix":
+                    row["vix"] = src
+                else:
+                    row.update({k: (src or {}).get(k) for k in keys})
+            else:
+                o = old.get(r["date"]) or {}
+                row.update({k: o.get(k) for k in keys})
+        rows.append(row)
+    for g, f in failed.items():
+        keys = FUT_GROUPS[g]
+        have = [x["date"] for x in rows if any(x.get(k) is not None for k in keys)]
+        f["filled_to"] = have[-1] if have else None          # 沿用的舊值最後到哪一天
+        f["missing"] = [x["date"] for x in rows if x["date"] > (f["filled_to"] or "")]   # 之後（含今天）因失敗而空白的日期
+    out = {"date": tv[-1]["date"], "days": len(rows), "rows": rows}
+    if failed:
+        out["failed"] = failed
+    return out
 
 
 def write(v):

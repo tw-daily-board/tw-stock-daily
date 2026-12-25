@@ -290,9 +290,17 @@ def update(warn, get_json=None):
     if get_json:
         update_calendar(get_json, warn)
     try:
-        write(build())
+        v = build()
+        old = load("map.json")
+        # 同一個期貨日原本有 σ 區間、這次算不出來（趨勢的 VIX 缺了）：保留原本的地圖，不用空白蓋掉，回傳原因讓這次執行失敗
+        if v["range"] is None and old and old.get("fut_date") == v["fut_date"] and old.get("range"):
+            msg = f"{v['fut_date']} 的 σ 區間這次算不出來（趨勢資料缺台指 VIX），保留原本的交易地圖"
+            warn("今日交易地圖未更新", msg)
+            return msg
+        write(v)
     except Exception as e:  # noqa: BLE001
         warn("今日交易地圖未更新", e)
+    return None
 
 
 if __name__ == "__main__":

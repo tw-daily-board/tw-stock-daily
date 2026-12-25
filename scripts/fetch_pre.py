@@ -12,7 +12,8 @@
   - 今日事件   data/events.json（除權息）、data/daytrade.json（處置、暫停先賣後買）、data/latest.json（選擇權結算日）
   - 國際市場   fetch_world（Yahoo Finance／Nasdaq.com，非官方介面）：美歐亞指數、美股期貨、債息匯率原物料、台積電 ADR 與相關美股
 手動執行（休市日或夜盤還沒出）時，夜盤改用最近一個有資料的交易日並標明日期；排程執行則一定要當天的夜盤。
-抓不到夜盤就丟 NotPublished，由排程決定要不要等；不用替代數字。輸出 data/pre.json。
+抓不到夜盤就丟 NotPublished，由排程決定要不要等；不用替代數字。
+夜盤三大法人、股票期貨夜盤、國際市場抓取失敗時，舊資料連同日期放在 failed（網頁標示過期），本欄維持空白。輸出 data/pre.json。
 """
 import json
 import time
@@ -204,10 +205,31 @@ def arb_watch(nd, sn):
     return {"date": sf["date"], "want": want, "rows": rows, "rule": sf.get("arb_rule")}
 
 
-def build(d, now, warn, fallback=False, may_wait=lambda: False):
+SECTION_NAME = {"night_inst": "夜盤三大法人", "stock_night": "股票期貨夜盤", "world": "國際市場"}
+
+
+def stale_from(prev, key):
+    """上一版 pre.json 裡這一段的資料與它的夜盤日期；上一版本身也是沿用的，就往回接（不會越接越新）"""
+    if not prev:
+        return None, None
+    f = (prev.get("failed") or {}).get(key)
+    if f:
+        return f.get("prev"), f.get("prev_night")
+    return prev.get(key), prev.get("night_date") if prev.get(key) is not None else None
+
+
+def build(d, now, warn, fallback=False, may_wait=lambda: False, prev=None):
     """夜盤記在「下一個交易日」：今天早上查今天的日期＝昨晚的夜盤。
-    fallback＝True（手動執行）：今天沒有時先往後找（休市日時最新一晚的夜盤記在下一個交易日），再往前找"""
+    fallback＝True（手動執行）：今天沒有時先往後找（休市日時最新一晚的夜盤記在下一個交易日），再往前找。
+    夜盤三大法人、股票期貨夜盤、國際市場「抓取失敗」（例外）時，該欄位仍是 None（推播與其他程式不會把舊資料當今天的），
+    上一版的資料連同日期與錯誤放在 failed[欄位]，網頁顯示為過期資料。尚未公布（NotPublished）不算失敗。"""
     import fetch_world
+    failed = {}
+
+    def fail(key, e):
+        data, night = stale_from(prev, key)
+        failed[key] = {"error": f"{type(e).__name__}: {e}"[:300], "at": now, "prev": data, "prev_night": night}
+
     cands = [d]
     if fallback:
         cands += [d + timedelta(days=k) for k in range(1, 8)] + [d - timedelta(days=k) for k in range(1, 11)]
@@ -223,25 +245,27 @@ def build(d, now, warn, fallback=False, may_wait=lambda: False):
                 raise
     if nt is None:
         raise fetch_fut.NotPublished(f"期交所 {d} 前後都沒有夜盤資料")
-    # 夜盤三大法人：獨立處理，抓不到不影響夜盤行情與其他盤前資料（網頁顯示尚未公布）
+    # 夜盤三大法人：獨立處理，抓不到不影響夜盤行情與其他盤前資料
     try:
         ni = night_inst(nd)
     except fetch_fut.NotPublished as e:
         if may_wait():   # 排程還可以等：整個盤前 5 分鐘後重試
             raise
-        warn("夜盤三大法人尚未公布", e)
+        warn("夜盤三大法人尚未公布", e)   # 網頁顯示尚未公布
         ni = None
     except Exception as e:  # noqa: BLE001
         msg = f"{type(e).__name__}: {e}"
         print(f"夜盤三大法人失敗：{msg}")
         print("::error title=夜盤三大法人未產生::" + msg[:500].replace("\n", " "))
         ni = None
+        fail("night_inst", e)
     # 股票期貨夜盤：獨立處理，抓不到不影響其他盤前資料
     try:
         sn = stock_night(nd)
     except Exception as e:  # noqa: BLE001
-        warn("股票期貨夜盤未更新", e)
+        warn("股票期貨夜盤抓取失敗", e)
         sn = None
+        fail("stock_night", e)
     try:
         aw = arb_watch(nd, sn)
         if aw["rows"] is None:
@@ -253,10 +277,14 @@ def build(d, now, warn, fallback=False, may_wait=lambda: False):
     try:
         world = fetch_world.build(warn, tw_close("2330"), fxs[0]["values"][-1])
     except Exception as e:  # noqa: BLE001
-        warn("國際市場未更新", e)
+        warn("國際市場抓取失敗", e)
         world = None
-    return {"date": d.isoformat(), "night_date": nd.isoformat(), "night_from": session_start(nd), "updated_at": now, "night": nt, "night_inst": ni, "stock_night": sn, "arb": aw, "fx": fxs,
-            "events": events(d), "world": world}
+        fail("world", e)
+    out = {"date": d.isoformat(), "night_date": nd.isoformat(), "night_from": session_start(nd), "updated_at": now, "night": nt, "night_inst": ni, "stock_night": sn, "arb": aw, "fx": fxs,
+           "events": events(d), "world": world}
+    if failed:
+        out["failed"] = failed
+    return out
 
 
 def write(v):

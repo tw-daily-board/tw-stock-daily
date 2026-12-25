@@ -81,8 +81,13 @@ def msg_pre(today):
         L += ["", "<b>【夜盤三大法人】</b>交易口數（夜盤沒有未平倉）",
               "台指期　" + "｜".join(f"{k} {sg(f[k]['net'])}" for k in ("外資", "投信", "自營商")),
               f"外資選擇權　Call {net_lots(o['外資']['call_net'])}、Put {net_lots(o['外資']['put_net'])}"]
+    elif (p.get("failed") or {}).get("night_inst"):
+        L += ["", "<b>【夜盤三大法人】</b>⚠️ 抓取失敗（網頁顯示舊資料）"]
     else:
         L += ["", "<b>【夜盤三大法人】</b>尚未公布"]
+    for k, name in (("stock_night", "股票期貨夜盤"), ("world", "國際市場")):
+        if (p.get("failed") or {}).get(k):
+            L += ["", f"<b>【{name}】</b>⚠️ 抓取失敗（網頁顯示舊資料）"]
     sn = [r for r in (p.get("stock_night") or []) if not r.get("no_trade")][:4]
     if sn:
         L += ["", "<b>【股票期貨夜盤】</b>"]
