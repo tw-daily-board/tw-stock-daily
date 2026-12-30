@@ -1,0 +1,42 @@
+name: probe-econ
+# 只在這個測試分支上跑：確認 GitHub Actions 連得到總經與大事的來源。不寫 repo、不部署、不用任何 secret。
+on:
+  push:
+    branches: [probe/econ-sources]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 抓原始頁面
+        run: |
+          mkdir -p raw
+          python - <<'P'
+          import sys; sys.path.insert(0, "scripts")
+          import fetch_econ as e, fetch_map as m, fetch_world as w, json
+          for k, _, page, feed, *_r in e.BANKS:
+              for kind, url, acc in (("page", page, "text/html"), ("feed", feed, "application/xml")):
+                  try:
+                      t = e.get_text(url, acc); open(f"raw/{k}_{kind}.txt", "w", encoding="utf-8").write(t); print("OK", k, kind, len(t))
+                  except Exception as x: print("FAIL", k, kind, x)
+          try:
+              json.dump(w.get(m.CAL_URLS[0]), open("raw/calendar.json", "w")); print("OK calendar")
+          except Exception as x: print("FAIL calendar", x)
+          P
+      - name: 跑正式程式
+        if: always()
+        run: python scripts/fetch_econ.py; cp data/econ.json raw/ || true; cat data/econ.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw
+          path: raw
+          retention-days: 7
