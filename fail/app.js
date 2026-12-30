@@ -1640,7 +1640,8 @@ function glRow(x) {
     roll ? `${md(roll.date)} 起換成 ${esc(x.contract)}（之前 ${esc(roll.from)}），兩張合約本來就有價差` : ""].filter(Boolean);
   const prev = s.slice(-5, -1).map(v => rank2(s, v));
   const bar = pct == null ? `<span class="rax"><span>不到 20 個交易日，不算位置</span></span>` : `<span class="rbar"><i class="rz" style="left:0;width:10%"></i><i class="rz" style="left:90%;width:10%"></i>${prev.map(p => `<i class="rpd" style="left:${p}%"></i>`).join("")}<i class="rdt" style="left:${pct}%"></i></span>
-    <span class="rax"><span>${num(x.lo, f)}</span><span>${x.n} 日第 <b>${pct}</b> 百分位${pct <= 10 ? "・低檔" : pct >= 90 ? "・高檔" : ""}</span><span>${num(x.hi, f)}</span></span>`;
+    <span class="rax"><span>0</span><span>${x.n} 日第 <b>${pct}</b> 百分位${pct <= 10 ? "・低檔" : pct >= 90 ? "・高檔" : ""}</span><span>100</span></span>
+    <span class="rrg">${x.n} 日區間 ${num(x.lo, f)} ～ ${num(x.hi, f)}</span>`;
   return `<div class="st2 gl2${hot ? " hot" : ""}">${nm}<span class="v">${val}<small class="mute">${md(x.date)}${x.prov ? " 暫定" : ""}</small></span>
     <span class="gcs">${chg(1, x.d1)}${chg(5, x.d5)}${chg(20, x.d20)}</span><span class="gp">${bar}</span>${spk2(s, 120, 34)}
     ${why}${warn.length ? `<span class="gw">${warn.join("；")}</span>` : ""}</div>`;
@@ -1653,7 +1654,7 @@ function renderGlobal() {
   const note = bad.length ? `<p class="behind"><b class="neg">${at} 有 ${bad.length} 項抓不到，不是最新的：${bad.map(x => esc(x.name)).join("、")}。下一班排程會再抓。</b></p>` : "";
   const SUB = { 債券: "變化用 bp（1 bp＝0.01 個百分點）", 匯率: "每 1 單位前面那個貨幣換多少後面的貨幣", 能源: "近月期貨", 金屬: "近月期貨" };
   return [...new Set(g.items.map(x => x.g))].map((k, i) => `<h2 class="sec">${k}<small class="gs2">${SUB[k] || ""}</small></h2><div class="sc opt">${i ? "" : note}<div class="sts">${g.items.filter(x => x.g === k).map(glRow).join("")}</div></div>`).join("") +
-    `<div class="sc"><p class="fn">更新 ${at}。只用已收盤的日資料，日期是各市場當地的交易日；各市場休市日不同，1／5／20 日是各自的第幾個交易日，所以日期和天數不一定對齊。位置條：黃點＝最新值在近 ${g.window} 個交易日的百分位（等距 0～100，小於等於最新值的天數比例），淡點＝前 4 天，兩端深色是前後 10%；左右數字是這段期間的最低與最高收盤。右邊小圖是同一段走勢。</p>
+    `<div class="sc"><p class="fn">更新 ${at}。只用已收盤的日資料，日期是各市場當地的交易日；各市場休市日不同，1／5／20 日是各自的第幾個交易日，所以日期和天數不一定對齊。位置條：黃點＝最新值在近 ${g.window} 個交易日的百分位（等距 0～100，小於等於最新值的天數比例），淡點＝前 4 天，兩端深色是前後 10%。數值區間（最低～最高收盤）寫在條下方，和位置條不是同一把尺。右邊小圖是同一段走勢。</p>
     <p class="fn">美債是財政部每日公布的票面殖利率（par yield），和盤前速覽的 Yahoo 即時 10 年期殖利率算法不同，會差一點；利差＝同一天的 10 年減 2 年。美元／人民幣用期交所每日參考匯率。其餘取自 Yahoo Finance（公開但非官方，收盤可能和交易所結算價略有差異），匯率以紐約 17:00 當一天的結束。能源與金屬是連續近月期貨，換月時會跳一段，不是真的漲跌；換月只能從這一頁上線後開始記錄，布蘭特的合約名稱沒有月份，認不出換月。60 日的高低檔只描述位置，不代表會反轉；僅供參考，不構成投資建議。</p></div>`;
 }
 
