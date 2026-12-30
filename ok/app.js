@@ -1662,7 +1662,7 @@ function renderGlobal() {
 // 時間都是台北時間；「本週沒有」和「沒抓到」分開寫；公告標題照原文，不翻譯
 const ecDay = t => new Date(new Date(t).getTime() + 288e5).toISOString().slice(0, 10);   // 時間點 → 台北日期
 const ecHm = t => new Date(new Date(t).getTime() + 288e5).toISOString().slice(11, 16);
-const ecErr = (g, what) => g.err ? `<p class="behind ec-e"><b>${esc((g.err_at || "").slice(5, 16).replace("T", " "))} ${what}沒抓到，${g.checked_at ? `沿用 ${md(g.checked_at.slice(0, 10))} ${g.checked_at.slice(11, 16)} 抓到的版本` : "也沒有舊資料"}</b>：${esc(g.err.replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 140))}</p>` : "";
+const ecErr = (g, what) => g.err ? `<p class="behind ec-e"><b>${esc((g.err_at || "").slice(5, 16).replace("T", " ").replace("-", "/"))} ${what}沒抓到，${g.checked_at ? `沿用 ${md(g.checked_at.slice(0, 10))} ${g.checked_at.slice(11, 16)} 抓到的版本` : "也沒有舊資料"}</b>：${esc(g.err.replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 140))}</p>` : "";
 function ecRow(e, now) {
   const past = new Date(e.at) <= now;
   return `<div class="ec-r${past ? " ec-past" : ""}"><time>${ecHm(e.at)}</time><span class="ec-cc">${esc(e.cc)}</span><span class="ec-nm">${e.impact === "低" ? "" : `<b class="ec-im${e.impact === "高" ? " ec-hi" : ""}">${e.impact}</b>`}${esc(e.zh || e.title)}${e.zh ? `<small>${esc(e.title)}</small>` : ""}</span><span class="ec-v"><i>預期</i>${esc(e.forecast ?? "-")}</span><span class="ec-v"><i>前值</i>${esc(e.previous ?? "-")}</span></div>`;

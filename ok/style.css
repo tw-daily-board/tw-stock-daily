@@ -759,5 +759,6 @@ table.cp{border-collapse:separate;border-spacing:0}
 .ec-g time{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}.ec-g a,.ec-src a{color:var(--accent)}.ec-g a{overflow-wrap:anywhere}
 @media (max-width:760px){
   .ec-bs{grid-template-columns:minmax(0,1fr)}
-  .ec-r{grid-template-columns:42px 16px minmax(0,1fr) 56px 56px;gap:8px}
+  .ec-r{grid-template-columns:42px 16px minmax(0,1fr) 60px 60px;gap:8px}
+  .ec-v{font-size:14px}
 }
