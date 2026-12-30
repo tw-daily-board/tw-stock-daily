@@ -1658,6 +1658,56 @@ function renderGlobal() {
     <p class="fn">美債是財政部每日公布的票面殖利率（par yield），和盤前速覽的 Yahoo 即時 10 年期殖利率算法不同，會差一點；利差＝同一天的 10 年減 2 年。美元／人民幣用期交所每日參考匯率。其餘取自 Yahoo Finance（公開但非官方，收盤可能和交易所結算價略有差異），匯率以紐約 17:00 當一天的結束。能源與金屬是連續近月期貨，換月時會跳一段，不是真的漲跌；換月只能從這一頁上線後開始記錄，布蘭特的合約名稱沒有月份，認不出換月。60 日的高低檔只描述位置，不代表會反轉；僅供參考，不構成投資建議。</p></div>`;
 }
 
+// ---- 總經與大事（data/econ.json，scripts/fetch_econ.py）：本週總經數據、美日歐央行會議日、央行官方公告 ----
+// 時間都是台北時間；「本週沒有」和「沒抓到」分開寫；公告標題照原文，不翻譯
+const ecDay = t => new Date(new Date(t).getTime() + 288e5).toISOString().slice(0, 10);   // 時間點 → 台北日期
+const ecHm = t => new Date(new Date(t).getTime() + 288e5).toISOString().slice(11, 16);
+const ecErr = (g, what) => g.err ? `<p class="behind ec-e"><b>${esc((g.err_at || "").slice(5, 16).replace("T", " ").replace("-", "/"))} ${what}沒抓到，${g.checked_at ? `沿用 ${md(g.checked_at.slice(0, 10))} ${g.checked_at.slice(11, 16)} 抓到的版本` : "也沒有舊資料"}</b>：${esc(g.err.replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 140))}</p>` : "";
+function ecRow(e, now) {
+  const past = new Date(e.at) <= now;
+  return `<div class="ec-r${past ? " ec-past" : ""}"><time>${ecHm(e.at)}</time><span class="ec-cc">${esc(e.cc)}</span><span class="ec-nm">${e.impact === "低" ? "" : `<b class="ec-im${e.impact === "高" ? " ec-hi" : ""}">${e.impact}</b>`}${esc(e.zh || e.title)}${e.zh ? `<small>${esc(e.title)}</small>` : ""}</span><span class="ec-v"><i>預期</i>${esc(e.forecast ?? "-")}</span><span class="ec-v"><i>前值</i>${esc(e.previous ?? "-")}</span></div>`;
+}
+function ecDays(ev, now) {
+  const today = ecDay(now);
+  return [...new Set(ev.map(e => ecDay(e.at)))].map(d => `<h3 class="ec-d">${mdw(d)}${d === today ? "<b>今天</b>" : ""}</h3>${ev.filter(e => ecDay(e.at) === d).map(e => ecRow(e, now)).join("")}`).join("");
+}
+function ecCal(c, now) {
+  if (!c.events) return `${ecErr(c, "本週總經數據")}<p class="mute">本週總經數據還沒抓到過，不代表本週沒有。</p>`;
+  const span = `${mdw(c.from)}～${mdw(c.to)}`, main = c.events.filter(e => e.impact !== "低"), low = c.events.filter(e => e.impact === "低");
+  const old = now >= new Date(c.until) ? `<p class="behind ec-e"><b>下面是 ${span} 那一週的數據，新的一週還沒抓到</b>，週一 07:15 那班起會再抓。</p>` : "";
+  return ecErr(c, "本週總經數據") + old + (main.length ? ecDays(main, now) : `<p class="mute">${span} 沒有高／中重要度的數據（週曆有抓到，是真的沒有）。</p>`) +
+    (low.length ? `<details class="ec-low"${main.length < 5 ? " open" : ""}><summary>低重要度 ${low.length} 筆</summary>${ecDays(low, now)}</details>` : "");
+}
+function ecBank(b, now) {
+  const m = b.meet, over = x => now >= (x.at ? new Date(x.at) : new Date(x.end + "T24:00:00+08:00")), up = (m.items || []).filter(x => !over(x)), n = up[0], today = ecDay(now);
+  const when = x => x.at ? `${mdw(ecDay(x.at))} ${ecHm(x.at)}` : mdw(x.end);
+  const tag = x => x.tags.includes("strategy") ? "策略會議，官方列為不照例公布決議的例外" : [b.k === "BOJ" ? "時間不固定" : "", x.tags.includes("sep") ? "附經濟預測" : "", x.tags.includes("outlook") ? "附展望報告" : ""].filter(Boolean).join("・");
+  const left = n && Math.round((Date.parse(n.at ? ecDay(n.at) : n.end) - Date.parse(today)) / 864e5);
+  return { next: n ? n.at || n.end + "T12:00:00+08:00" : "9", html: `<div class="ec-b"><h3>${esc(b.name)}</h3>${ecErr(m, "會議日")}${n ? `
+    <p class="ec-next">${when(n)}<small>${left ? `還有 ${left} 天` : "今天"}</small></p><p class="mute">會期 ${md(n.start)}～${md(n.end)}（當地）${tag(n) ? "・" + tag(n) : ""}</p>
+    <ul>${up.slice(1, 4).map(x => `<li><span>${when(x)}</span><small>${tag(x)}</small></li>`).join("")}</ul>` : '<p class="mute">沒有未來的會議日資料。</p>'}
+    ${m.change ? `<p class="ec-chg">${md(m.change.at.slice(0, 10))} 發現官方日程有變動：${esc(m.change.text)}（當地日期）</p>` : ""}
+    <p class="ec-src"><a href="${esc(b.page)}" target="_blank" rel="noopener">官方日程</a>${m.checked_at ? `，${md(m.checked_at.slice(0, 10))} ${m.checked_at.slice(11, 16)} 核對` : ""}</p></div>` };
+}
+function ecNews(b, days, now) {
+  const g = b.news, xs = g.items || [], li = x => `<li><time>${md(ecDay(x.at))} ${ecHm(x.at)}</time><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`, MAX = 5;
+  const none = xs.length && now - new Date(xs[0].at) > days * 864e5 ? `<p class="mute">近 ${days} 天沒有新公告，最近一則：</p>` : "";
+  return `<div class="ec-g"><h3>${esc(b.name)}</h3>${ecErr(g, "公告")}${g.quiet ? `<p class="ec-chg">官方 RSS 最新一則是 ${md(ecDay(g.newest))}，比平常久，來源可能沒更新。</p>` : ""}${none}
+    ${xs.length ? `<ul>${xs.slice(0, MAX).map(li).join("")}</ul>${xs.length > MAX ? `<details><summary>其餘 ${xs.length - MAX} 則</summary><ul>${xs.slice(MAX).map(li).join("")}</ul></details>` : ""}` : g.err ? "" : `<p class="mute">近 ${days} 天沒有貨幣政策公告。</p>`}</div>`;
+}
+function renderEcon() {
+  const d = need("econ", ["econ"]);
+  if (!d) return '<div class="empty">載入中…</div>';
+  if (d.error) return '<div class="empty">總經與大事尚未產生，下一班排程（07:15、15:15、17:00、21:00）會自動補上。</div>';
+  const now = new Date(), c = d.cal, banks = d.banks.map(b => ecBank(b, now)).sort((a, b) => a.next < b.next ? -1 : 1);
+  return `<h2 class="sec">本週總經數據<small class="gs2">${c.from ? `${md(c.from)}～${md(c.to)}・` : ""}台北時間</small></h2><div class="sc opt">${ecCal(c, now)}
+      <p class="fn">來源：ForexFactory 週曆（非官方），只有本週，美、日、中、歐四地。灰色是已過公布時間。<b>沒有實際公布值</b>：這份週曆不提供。名稱用固定對照表翻成中文，對不到的顯示原文。</p></div>
+    <h2 class="sec">央行會議日<small class="gs2">公布決議的時間，台北時間</small></h2><div class="sc opt"><div class="ec-bs">${banks.map(b => b.html).join("")}</div>
+      <p class="fn">日期每班從三家央行的官方頁面重新讀取。時間是推算的：聯準會以美東 14:00、歐洲央行以法蘭克福 14:15 換算（依 2026 年 12 月官方公告的發布時間）；日本央行不預告時間，12 月那次在台北 10:53。聯準會的日期在前一次會議確認前都是暫定。</p></div>
+    <h2 class="sec">央行官方公告<small class="gs2">近 ${d.news_days} 天，點標題看官方原文</small></h2><div class="sc opt">${d.banks.map(b => ecNews(b, d.news_days, now)).join("")}
+      <p class="fn">取自三家央行自己的 RSS，標題照原文。聯準會與日本央行只列貨幣政策類；歐洲央行列新聞稿、記者會、理事會決定與會議紀要，不列演講和專訪。這一頁不放戰爭、關稅這類突發新聞。更新 ${d.updated_at.replace("T", " ").slice(5, 16)}。僅供參考，不構成投資建議。</p></div>`;
+}
+
 // ---- 研究統計（data/stats.json，由 scripts/fetch_stats.py 用長期存檔計算）----
 function renderStats() {
   const st = need("stats", ["stat"]);
@@ -1706,7 +1756,7 @@ function renderStats() {
   return s1 + s2 + s3 + s4 + s5 + `<p class="fn">更新 ${st.generated_at.replace("T", " ").slice(5, 16)}。台指期日 K 存檔 ${st.tx_days} 天（${st.tx_from || "-"}～${st.tx_to || "-"}）。全部是描述性統計，不是預測，也不構成投資建議。</p>`;
 }
 
-const NEW_TABS = { intl: renderGlobal, stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend(),
+const NEW_TABS = { intl: renderGlobal, econ: renderEcon, stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend(),
   macro: () => { need("macro", ["macro"]); return ndMacro() + ndMoney(); }, sitemap: () => renderSitemap(),
   map: () => { const m = need("map", ["map", "home"]), h = renderMap(); return m && !m.error && m.range && m.ref != null ? h.replace('<h2 class="sec">價位地圖</h2>', ladder2(m) + '<h2 class="sec">價位地圖（表格）</h2>') : h; } };
 
@@ -1805,7 +1855,7 @@ siteSel.onchange = () => {
 // ---- 導覽：5 大類 × 子分頁；導覽、桌機側欄、網站地圖都由同一份設定（NAV）產生 ----
 // 網址 #分頁 會記住目前位置（重新整理、分享、返回鍵都可用）；圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
 // 分類依交易人使用的時機：今日（開盤前）、市場（盤後大盤與研究）、期權、籌碼、選股（含公司事件）
-// 舊網址 #分頁 全部保留：分頁代號不變，只換所在的類別；新增 #macro（景氣與資金，從趨勢拆出）、#sitemap、#intl（國際行情）
+// 舊網址 #分頁 全部保留：分頁代號不變，只換所在的類別；新增 #macro（景氣與資金，從趨勢拆出）、#sitemap、#intl（國際行情）、#econ（總經與大事）
 const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const NAV = [
   { k: "today", t: "今日", q: "開盤前要知道什麼", ic: ICON('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'), subs: [
@@ -1819,6 +1869,7 @@ const NAV = [
     { k: "mkt", t: "市場強弱", s: "盤後", d: "指數、漲跌家數、近 10 日量能與騰落、類股資金占比", b: ["加權與櫃買指數", "上市櫃漲跌家數", "近 10 日指數量能騰落", "上市類股漲跌與資金占比"], f: "17:00" },
     { k: "trend", t: "60 日走勢對照", s: "盤後", d: "指數、外資現貨與期貨、騰落、融資、P/C 同一條日期軸對照", b: ["6 張對照圖", "表格檢視"], f: "17:00；融資在 21:00 補上" },
     { k: "intl", t: "國際行情", s: "國際", d: "美債殖利率與利差、匯率、能源、金屬現在在近 60 日的高低位置", b: ["債券", "匯率", "能源", "金屬"], f: "每班都更新；07:15 是剛收盤的暫定值" },
+    { k: "econ", t: "總經與大事", s: "國際", d: "本週美日中歐總經數據的時間、預期、前值，央行會議日與官方公告", b: ["本週總經數據", "央行會議日", "央行官方公告"], f: "每班都更新" },
     { k: "macro", t: "景氣與資金", s: "背景", d: "景氣對策信號、領先指標、PMI、外銷訂單、M1B、外匯存底（原本在「趨勢」下方）", b: ["景氣指標", "資金面"], f: "每月（每班都會檢查有沒有新的月資料）" },
     { k: "stat", t: "研究統計", s: "背景", d: "綜合訊號命中率、跳空回補、夜盤與美股連動、外資留倉成本（推估）", b: ["綜合訊號命中率", "跳空與回補", "夜盤與美股連動", "外資台指期留倉成本"], f: "21:00 補日 K 與美股收盤；其他班只重算" },
   ] },
