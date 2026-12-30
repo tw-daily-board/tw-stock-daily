@@ -627,6 +627,16 @@ def update_map(fetch_calendar=False):
         DEGRADED.append(("今日交易地圖沿用舊版", msg, True))
 
 
+def update_global():
+    """國際行情（data/global.json）：每班都抓。失敗不擋住其他資料，整個來源抓不到或落後太久時讓流程失敗"""
+    import fetch_global
+    try:
+        for msg in fetch_global.update(warn):
+            DEGRADED.append(("國際行情", msg, True))
+    except Exception as e:  # noqa: BLE001
+        degraded("國際行情未更新（沿用上一版）", e)
+
+
 def warn(title, e):
     print(f"WARN {title}：{type(e).__name__}: {e}", file=sys.stderr)
     print(f"::warning title={title}::" + str(e)[:500].replace("\n", " "))
@@ -754,6 +764,8 @@ def main():
         # 重大訊息的 OpenAPI 只給最近一天：週五（或連假前最後一個交易日）的訊息要到休市日早上才抓得到，
         # 舊版休市直接結束，週五的重大訊息幾乎都漏掉（2026-12-04 124 則、12-11 127 則、12-18 0 則，平日約 160～255 則）
         update_events()
+        update_global()   # 台股休市時國外市場照常交易
+        raise_degraded(require)
         return
     # 盤前（07:15，cron-job.org 觸發）只更新 data/pre.json 與重大訊息，不重抓盤後資料
     mode = os.environ.get("MODE", "")
@@ -761,7 +773,10 @@ def main():
         mode = "pre" if datetime.now(timezone(timedelta(hours=8))).hour < 9 else "full"
         print(f"手動執行（auto）：這次跑 {'盤前' if mode == 'pre' else '盤後完整更新'}")
     if mode == "pre":
-        run_pre(today, require)
+        try:
+            run_pre(today, require)
+        finally:   # 夜盤等不到、盤前失敗時，國際行情照樣更新
+            update_global()
         raise_degraded(require)
         return
     started = time.time()
@@ -876,6 +891,7 @@ def main():
     import fetch_trend
     stat_errs = fetch_stats.update(warn, fetch_trend.csv_rows, out if keep else None, today, fetch=("margin" in require or not require))
     print(f"OK {out['date']}{'' if fresh else '（沿用舊股票資料）'} fut={out['fut'] and out['fut']['date']}")
+    update_global()
     # 已抓到的資料照常寫入（workflow 仍會提交與部署），但排程負責的資料缺了就讓流程失敗
     errs = check_required(require, out, today)
     for e in stat_errs:   # 研究統計的資料錯誤（美股日期出現週末）：其他資料照常寫入，但讓流程失敗、發失敗通知

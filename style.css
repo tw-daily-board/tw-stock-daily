@@ -725,3 +725,18 @@ table.cp{border-collapse:separate;border-spacing:0}
 .rail2 .ngtl{position:absolute;top:88px;transform:translateX(-50%);font-size:11px;color:var(--night,#7a5cc4);white-space:nowrap}
 .lad2 .rngt{position:absolute;left:calc(50% - 26px);right:0;border-top:2px dotted var(--night,#7a5cc4)}
 .lad2 .rngtl{position:absolute;right:0;transform:translateY(-50%);color:var(--night,#7a5cc4);font-size:12px;font-weight:700;background:var(--bg);padding:1px 6px}
+/* 國際行情：每列＝名稱、最新值、1／5／20 日變化、60 日位置、小走勢圖；警告另起一行。基本樣式沿用首頁的 .st2 */
+.sec .gs2{font-weight:400;letter-spacing:0;color:var(--mute);font-size:12px;margin-left:8px}
+.st2.gl2{grid-template-columns:minmax(150px,1.2fr) 120px 270px minmax(180px,1.6fr) 120px;grid-template-areas:"nm v ch ps sp" "gw gw gw gw gw";align-items:center;column-gap:16px}
+.gl2 .nm{font-weight:600}.st2.gl2 .nm small{display:block;margin:0;font-weight:400}
+.gl2 .gcs{grid-area:ch;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:right}
+.gl2 .gc i{display:block;font-style:normal;font-size:11px;color:var(--mute)}.gl2 .gc b{font-size:14px;font-weight:600;white-space:nowrap}
+.gl2 .gc u{display:block;text-decoration:none;font-size:10px;color:var(--info)}
+.gl2 .gp{grid-area:ps;min-width:0}.gl2 .rbar,.gl2 .rax,.gl2 .rrg{grid-area:auto}.gl2 .rbar,.gl2 .rrg{display:block;margin-top:0}
+.gl2 .gw{grid-area:gw;font-size:12px;color:var(--info);margin-top:6px;white-space:normal;overflow-wrap:anywhere}.gl2 .gw.neg{color:var(--up);font-weight:600}
+.gl2 .gw+.gw{grid-area:auto;grid-column:1/-1}
+@media (max-width:760px){
+  .st2.gl2{grid-template-columns:minmax(0,1fr) auto 84px;grid-template-areas:"nm v sp" "ch ch ch" "ps ps ps" "gw gw gw";column-gap:10px;row-gap:6px}
+  .st2.gl2 .spk2{width:84px;height:28px}
+  .gl2 .gcs{text-align:left}.gl2 .gc i{display:inline;margin-right:4px}
+}
