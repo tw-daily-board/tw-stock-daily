@@ -154,6 +154,8 @@ ok("寫檔成功、回傳空清單", g.update(warn, NOW) == [] and len(json.load
 # ---------- fetch_data.py 接線：盤前失敗、台股休市時照樣更新；來源失敗會讓流程失敗 ----------
 import os
 import fetch_data as fd
+import fetch_econ
+fetch_econ.update = lambda *_: []   # 總經與大事另有 tests/test_econ.py，這裡不連線、不寫檔
 calls = []
 g.update = lambda warn: calls.append(1) or ["美國財政部全部抓不到：測試"]
 fd.update_events = lambda: None

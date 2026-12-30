@@ -278,7 +278,7 @@ def get_text(url, accept):
     raise RuntimeError(f"{url}: {type(last).__name__}: {last}")
 
 
-def build(now, prev, warn, get_json, get=get_text):
+def build(now, prev, warn, get_json, get):
     """回傳 (輸出, 要讓流程失敗的訊息)"""
     prev, errs = prev or {}, []
     tpe = now.astimezone(TW)
@@ -340,7 +340,7 @@ def update(warn, get_json, now=None):
         prev = json.loads(OUT.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    out, errs = build(now or datetime.now(timezone.utc), prev, warn, get_json)
+    out, errs = build(now or datetime.now(timezone.utc), prev, warn, get_json, get_text)
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return errs
 
