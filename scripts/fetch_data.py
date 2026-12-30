@@ -622,9 +622,34 @@ def run_pre(today, require):
 def update_map(fetch_calendar=False):
     """今日交易地圖（data/map.json）：用已寫好的 latest.json、pre.json、trend.json 等計算；失敗只警告"""
     import fetch_map
-    msg = fetch_map.update(warn, get_json if fetch_calendar else None)
+    msg = fetch_map.update(warn, calendar_json if fetch_calendar else None)
     if msg:
         DEGRADED.append(("今日交易地圖沿用舊版", msg, True))
+
+
+_CALENDAR = {}
+
+
+def calendar_json(url):
+    """總經週曆：交易地圖和總經與大事共用，一次執行只抓一次（成功或失敗都記住，不重複去敲來源）"""
+    if url not in _CALENDAR:
+        try:
+            _CALENDAR[url] = get_json(url)
+        except Exception as e:  # noqa: BLE001
+            _CALENDAR[url] = e
+    if isinstance(_CALENDAR[url], Exception):
+        raise _CALENDAR[url]
+    return _CALENDAR[url]
+
+
+def update_econ():
+    """總經與大事（data/econ.json）：每班都抓。單次失敗沿用上一版只警告，太久沒核對到才讓流程失敗"""
+    import fetch_econ
+    try:
+        for msg in fetch_econ.update(warn, calendar_json):
+            DEGRADED.append(("總經與大事", msg, True))
+    except Exception as e:  # noqa: BLE001
+        degraded("總經與大事未更新（沿用上一版）", e)
 
 
 def update_global():
@@ -765,6 +790,7 @@ def main():
         # 舊版休市直接結束，週五的重大訊息幾乎都漏掉（2026-12-04 124 則、12-11 127 則、12-18 0 則，平日約 160～255 則）
         update_events()
         update_global()   # 台股休市時國外市場照常交易
+        update_econ()
         raise_degraded(require)
         return
     # 盤前（07:15，cron-job.org 觸發）只更新 data/pre.json 與重大訊息，不重抓盤後資料
@@ -777,6 +803,7 @@ def main():
             run_pre(today, require)
         finally:   # 夜盤等不到、盤前失敗時，國際行情照樣更新
             update_global()
+            update_econ()
         raise_degraded(require)
         return
     started = time.time()
@@ -892,6 +919,7 @@ def main():
     stat_errs = fetch_stats.update(warn, fetch_trend.csv_rows, out if keep else None, today, fetch=("margin" in require or not require))
     print(f"OK {out['date']}{'' if fresh else '（沿用舊股票資料）'} fut={out['fut'] and out['fut']['date']}")
     update_global()
+    update_econ()
     # 已抓到的資料照常寫入（workflow 仍會提交與部署），但排程負責的資料缺了就讓流程失敗
     errs = check_required(require, out, today)
     for e in stat_errs:   # 研究統計的資料錯誤（美股日期出現週末）：其他資料照常寫入，但讓流程失敗、發失敗通知
