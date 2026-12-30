@@ -1651,7 +1651,7 @@ function renderGlobal() {
   if (!g) return '<div class="empty">載入中…</div>';
   if (g.error) return '<div class="empty">國際行情尚未產生，下一班排程（07:15、15:15、17:00、21:00）會自動補上。</div>';
   const bad = g.items.filter(x => x.err), at = g.updated_at.replace("T", " ").slice(5, 16);
-  const note = bad.length ? `<p class="behind"><b class="neg">${at} 有 ${bad.length} 項抓不到，不是最新的：${bad.map(x => esc(x.name)).join("、")}。下一班排程會再抓。</b></p>` : "";
+  const note = bad.length ? `<p class="behind"><b class="neg">${at} 有 ${bad.length} 項沒抓到，沿用舊資料或留空：${bad.map(x => esc(x.name)).join("、")}。下一班排程會再抓。</b></p>` : "";
   const SUB = { 債券: "變化用 bp（1 bp＝0.01 個百分點）", 匯率: "每 1 單位前面那個貨幣換多少後面的貨幣", 能源: "近月期貨", 金屬: "近月期貨" };
   return [...new Set(g.items.map(x => x.g))].map((k, i) => `<h2 class="sec">${k}<small class="gs2">${SUB[k] || ""}</small></h2><div class="sc opt">${i ? "" : note}<div class="sts">${g.items.filter(x => x.g === k).map(glRow).join("")}</div></div>`).join("") +
     `<div class="sc"><p class="fn">更新 ${at}。只用已收盤的日資料，日期是各市場當地的交易日；各市場休市日不同，1／5／20 日是各自的第幾個交易日，所以日期和天數不一定對齊。位置條：黃點＝最新值在近 ${g.window} 個交易日的百分位（等距 0～100，小於等於最新值的天數比例），淡點＝前 4 天，兩端深色是前後 10%。數值區間（最低～最高收盤）寫在條下方，和位置條不是同一把尺。右邊小圖是同一段走勢。</p>
