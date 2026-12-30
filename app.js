@@ -1625,6 +1625,39 @@ function renderMap() {
     `<p class="fn">更新 ${m.generated_at.replace("T", " ").slice(5, 16)}。數字都來自網站已有的期貨、選擇權、VIX 資料（總經事件除外），和台指期、選擇權頁同一份資料。僅供參考，不構成投資建議。</p>`;
 }
 
+// ---- 國際行情（data/global.json，scripts/fetch_global.py）：美債、匯率、能源、金屬的變化與近 60 個交易日位置 ----
+// 數值、變化、百分位、走勢都是 global.json 裡同一段序列算的；抓不到的項目整組沿用舊值並標明日期與原因
+function glRow(x) {
+  const bp = x.kind === "yield" || x.kind === "spread", f = x.dec, nm = `<span class="nm">${esc(x.name)}<small>${esc([x.note, x.sym].filter(Boolean).join("・"))}</small></span>`;
+  const why = x.err ? `<span class="gw neg">${esc((x.err_at || "").slice(5, 16).replace("T", " "))} 抓取失敗${x.date ? `，沿用 ${md(x.date)} 的舊資料` : "，也沒有舊資料"}：${esc(x.err.replace(/https?:\/\/([^/\s]+)\S*/g, "$1").slice(0, 120))}</span>` : "";
+  if (x.value == null) return `<div class="st2 gl2">${nm}<span class="v mute">未取得</span>${why}</div>`;
+  const s = x.series.map(r => r[1]), pct = x.pct, hot = pct != null && (pct <= 10 || pct >= 90), win = store.global.window;
+  const val = x.kind === "spread" ? `${sg2(x.value)}<span class="u"> bp</span>` : num(x.value, f) + (x.kind === "yield" ? "%" : "");
+  const roll = x.roll, cross = k => roll && roll.ago < k;   // 往回 k 日會跨過換月那天：變化含換月價差
+  const chg = (k, v) => `<span class="gc"><i>${k} 日</i><b class="${cls(v)}">${v == null ? "-" : bp ? sg2(v) + " bp" : sg2(v, 2) + "%"}</b>${cross(k) ? "<u>含換月</u>" : ""}</span>`;
+  const warn = [x.prov ? "剛收盤，數字暫定，15:15 那班換成定案值" : "", x.lag > 0 && !x.err ? `資料停在 ${md(x.date)}，落後 ${x.lag} 個交易日（來源還沒公布或該市場休市）` : "",
+    !bp && x.same >= store.global.stuck ? `連續 ${x.same} 個交易日收盤完全相同，來源可能沒更新` : "", x.n < win ? `樣本不足：只有 ${x.n} 個交易日` : "",
+    roll ? `${md(roll.date)} 起換成 ${esc(x.contract)}（之前 ${esc(roll.from)}），兩張合約本來就有價差` : ""].filter(Boolean);
+  const prev = s.slice(-5, -1).map(v => rank2(s, v));
+  const bar = pct == null ? `<span class="rax"><span>不到 20 個交易日，不算位置</span></span>` : `<span class="rbar"><i class="rz" style="left:0;width:10%"></i><i class="rz" style="left:90%;width:10%"></i>${prev.map(p => `<i class="rpd" style="left:${p}%"></i>`).join("")}<i class="rdt" style="left:${pct}%"></i></span>
+    <span class="rax"><span>0</span><span>${x.n} 日第 <b>${pct}</b> 百分位${pct <= 10 ? "・低檔" : pct >= 90 ? "・高檔" : ""}</span><span>100</span></span>
+    <span class="rrg">${x.n} 日區間 ${num(x.lo, f)} ～ ${num(x.hi, f)}</span>`;
+  return `<div class="st2 gl2${hot ? " hot" : ""}">${nm}<span class="v">${val}<small class="mute">${md(x.date)}${x.prov ? " 暫定" : ""}</small></span>
+    <span class="gcs">${chg(1, x.d1)}${chg(5, x.d5)}${chg(20, x.d20)}</span><span class="gp">${bar}</span>${spk2(s, 120, 34)}
+    ${why}${warn.length ? `<span class="gw">${warn.join("；")}</span>` : ""}</div>`;
+}
+function renderGlobal() {
+  const g = need("global", ["intl"]);
+  if (!g) return '<div class="empty">載入中…</div>';
+  if (g.error) return '<div class="empty">國際行情尚未產生，下一班排程（07:15、15:15、17:00、21:00）會自動補上。</div>';
+  const bad = g.items.filter(x => x.err), at = g.updated_at.replace("T", " ").slice(5, 16);
+  const note = bad.length ? `<p class="behind"><b class="neg">${at} 有 ${bad.length} 項沒抓到，沿用舊資料或留空：${bad.map(x => esc(x.name)).join("、")}。下一班排程會再抓。</b></p>` : "";
+  const SUB = { 債券: "變化用 bp（1 bp＝0.01 個百分點）", 匯率: "每 1 單位前面那個貨幣換多少後面的貨幣", 能源: "近月期貨", 金屬: "近月期貨" };
+  return [...new Set(g.items.map(x => x.g))].map((k, i) => `<h2 class="sec">${k}<small class="gs2">${SUB[k] || ""}</small></h2><div class="sc opt">${i ? "" : note}<div class="sts">${g.items.filter(x => x.g === k).map(glRow).join("")}</div></div>`).join("") +
+    `<div class="sc"><p class="fn">更新 ${at}。只用已收盤的日資料，日期是各市場當地的交易日；各市場休市日不同，1／5／20 日是各自的第幾個交易日，所以日期和天數不一定對齊。位置條：黃點＝最新值在近 ${g.window} 個交易日的百分位（等距 0～100，小於等於最新值的天數比例），淡點＝前 4 天，兩端深色是前後 10%。數值區間（最低～最高收盤）寫在條下方，和位置條不是同一把尺。右邊小圖是同一段走勢。</p>
+    <p class="fn">美債是財政部每日公布的票面殖利率（par yield），和盤前速覽的 Yahoo 即時 10 年期殖利率算法不同，會差一點；利差＝同一天的 10 年減 2 年。美元／人民幣用期交所每日參考匯率。其餘取自 Yahoo Finance（公開但非官方，收盤可能和交易所結算價略有差異），匯率以紐約 17:00 當一天的結束。能源與金屬是連續近月期貨，換月時會跳一段，不是真的漲跌；換月只能從這一頁上線後開始記錄，布蘭特的合約名稱沒有月份，認不出換月。60 日的高低檔只描述位置，不代表會反轉；僅供參考，不構成投資建議。</p></div>`;
+}
+
 // ---- 研究統計（data/stats.json，由 scripts/fetch_stats.py 用長期存檔計算）----
 function renderStats() {
   const st = need("stats", ["stat"]);
@@ -1673,7 +1706,7 @@ function renderStats() {
   return s1 + s2 + s3 + s4 + s5 + `<p class="fn">更新 ${st.generated_at.replace("T", " ").slice(5, 16)}。台指期日 K 存檔 ${st.tx_days} 天（${st.tx_from || "-"}～${st.tx_to || "-"}）。全部是描述性統計，不是預測，也不構成投資建議。</p>`;
 }
 
-const NEW_TABS = { stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend(),
+const NEW_TABS = { intl: renderGlobal, stat: renderStats, map: renderMap, sf: ndSfut, fh: ndForeign, bb: ndBuyback, cb: ndCb, pre: renderPre, news: renderNews, exr: renderExr, mgn: renderMgn, sbl: renderSbl, big: renderBig, trend: () => renderTrend(),
   macro: () => { need("macro", ["macro"]); return ndMacro() + ndMoney(); }, sitemap: () => renderSitemap(),
   map: () => { const m = need("map", ["map", "home"]), h = renderMap(); return m && !m.error && m.range && m.ref != null ? h.replace('<h2 class="sec">價位地圖</h2>', ladder2(m) + '<h2 class="sec">價位地圖（表格）</h2>') : h; } };
 
@@ -1772,7 +1805,7 @@ siteSel.onchange = () => {
 // ---- 導覽：5 大類 × 子分頁；導覽、桌機側欄、網站地圖都由同一份設定（NAV）產生 ----
 // 網址 #分頁 會記住目前位置（重新整理、分享、返回鍵都可用）；圖示用內嵌 SVG（文字符號在不同手機上長得不一樣）
 // 分類依交易人使用的時機：今日（開盤前）、市場（盤後大盤與研究）、期權、籌碼、選股（含公司事件）
-// 舊網址 #分頁 全部保留：分頁代號不變，只換所在的類別；新增 #macro（景氣與資金，從趨勢拆出）、#sitemap
+// 舊網址 #分頁 全部保留：分頁代號不變，只換所在的類別；新增 #macro（景氣與資金，從趨勢拆出）、#sitemap、#intl（國際行情）
 const ICON = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const NAV = [
   { k: "today", t: "今日", q: "開盤前要知道什麼", ic: ICON('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'), subs: [
@@ -1785,6 +1818,7 @@ const NAV = [
   { k: "market", t: "市場", q: "盤後大盤怎麼了、大環境如何", ic: ICON('<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/>'), subs: [
     { k: "mkt", t: "市場強弱", s: "盤後", d: "指數、漲跌家數、近 10 日量能與騰落、類股資金占比", b: ["加權與櫃買指數", "上市櫃漲跌家數", "近 10 日指數量能騰落", "上市類股漲跌與資金占比"], f: "17:00" },
     { k: "trend", t: "60 日走勢對照", s: "盤後", d: "指數、外資現貨與期貨、騰落、融資、P/C 同一條日期軸對照", b: ["6 張對照圖", "表格檢視"], f: "17:00；融資在 21:00 補上" },
+    { k: "intl", t: "國際行情", s: "國際", d: "美債殖利率與利差、匯率、能源、金屬現在在近 60 日的高低位置", b: ["債券", "匯率", "能源", "金屬"], f: "每班都更新；07:15 是剛收盤的暫定值" },
     { k: "macro", t: "景氣與資金", s: "背景", d: "景氣對策信號、領先指標、PMI、外銷訂單、M1B、外匯存底（原本在「趨勢」下方）", b: ["景氣指標", "資金面"], f: "每月（每班都會檢查有沒有新的月資料）" },
     { k: "stat", t: "研究統計", s: "背景", d: "綜合訊號命中率、跳空回補、夜盤與美股連動、外資留倉成本（推估）", b: ["綜合訊號命中率", "跳空與回補", "夜盤與美股連動", "外資台指期留倉成本"], f: "21:00 補日 K 與美股收盤；其他班只重算" },
   ] },
