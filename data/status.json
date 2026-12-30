@@ -1,7 +1,7 @@
 {
- "at": "2026-12-30T07:16:42+08:00",
- "slot": "pre",
+ "at": "2026-12-30T15:16:26+08:00",
+ "slot": "fut",
  "ok": true,
  "error": null,
- "run": "https://github.com/tw-daily-board/tw-stock-daily/actions/runs/52634930537"
+ "run": "https://github.com/tw-daily-board/tw-stock-daily/actions/runs/52701387687"
 }
