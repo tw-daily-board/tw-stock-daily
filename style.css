@@ -645,7 +645,7 @@ h1.lead{font:800 25px/1.35 var(--f-head);margin:0 0 8px}h1.lead em{font-style:no
 .spk2 polyline{fill:none;stroke:var(--fg);stroke-width:1.4}.spk2 circle{fill:var(--fg)}.spk2 circle.last{fill:var(--up)}.spk2 .zl{stroke:var(--line);stroke-dasharray:2 2}.spk2 .gap{stroke:var(--line);stroke-dasharray:1 2}
 table.sig2{width:100%;border-collapse:collapse;min-width:0}table.sig2 th,table.sig2 td{text-align:center;padding:7px 4px;white-space:nowrap}
 table.sig2 th:first-child,table.sig2 td:first-child{text-align:left}table.sig2 th{position:static}
-.pl{display:inline-block;font-size:12px;padding:1px 7px;border:1px solid}.pl.up{border-color:var(--up);color:var(--up)}.pl.down{border-color:var(--down);color:var(--down)}.pl.mid{color:var(--mute)}
+.leanpill{display:inline-block;font-size:12px;padding:1px 7px;border:1px solid}.leanpill.up{border-color:var(--up);color:var(--up)}.leanpill.down{border-color:var(--down);color:var(--down)}.leanpill.mid{color:var(--mute)}
 .two2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 ol.tp2{list-style:none;margin:0;padding:0;font-size:14px}ol.tp2 li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dotted var(--line)}
 @media (min-width:1000px){.h2w{display:grid;grid-template-columns:1.3fr 1fr;column-gap:36px;padding:4px 24px 24px}.h2w .lede{grid-column:1/-1}h1.lead{font-size:32px}}
@@ -666,7 +666,7 @@ ol.tp2{list-style:none;margin:0;padding:0;font-size:14px}ol.tp2 li{display:flex;
 .smd{font-size:13px}.smb{font-size:12px;color:var(--mute)}.smf{font-size:11px;color:var(--mark)}
 @media (min-width:1000px){.smi{grid-template-columns:180px 1fr 160px;grid-template-areas:"t d f" "t b f"}.smt{grid-area:t}.smd{grid-area:d}.smb{grid-area:b}.smf{grid-area:f;text-align:right}}
 
-td .pl::before,table.sig2 td span::before{content:none!important}
+td .leanpill::before,table.sig2 td span::before{content:none!important}
 /* 手機寬表格：欄寬依內容（原本固定 1100px 以上），名稱欄固定在左 */
 @media (max-width:760px){table,table.fx{min-width:0;table-layout:auto}th,td{padding:7px 8px}td.name{max-width:7.5em;overflow:hidden;text-overflow:ellipsis}}
 
