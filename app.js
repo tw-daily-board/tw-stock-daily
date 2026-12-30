@@ -1964,7 +1964,7 @@ function rail2(mp) {
   ${nm != null ? `<span class="ngt" style="left:${P(nm)}"></span><span class="ngtl" style="left:${P(nm)}">夜 ${num(mp.night.close)}</span>` : ""}
   <span class="now" style="left:${P(mp.ref)}"></span><span class="nowl" style="left:${P(mp.ref)}">${num(mp.ref)}</span></a>`;
 }
-const pill2 = lean => lean == null ? `<span class="mute">—</span>` : lean > 0 ? `<span class="pl up">▲ 多</span>` : lean < 0 ? `<span class="pl down">▼ 空</span>` : `<span class="pl mid">● 中</span>`;
+const pill2 = lean => lean == null ? `<span class="mute">—</span>` : lean > 0 ? `<span class="leanpill up">▲ 多</span>` : lean < 0 ? `<span class="leanpill down">▼ 空</span>` : `<span class="leanpill mid">● 中</span>`;
 function renderHome() {
   const d = data, f = d.fut, s = d.signals;
   const tr = need("trend", ["home"]), ev = need("events_brief", ["home"]), pre = need("pre", ["home", "pre"]), mp = need("map", ["map", "home"]);
