@@ -227,4 +227,84 @@ hits.clear()
 out, errs = g.build(at("2027-01-01T07:16"), prev2, lambda *a: None)
 ok("上一版停在 12/30（少了 12/31）：休市日也要去抓，抓不到照樣失敗", len(hits) == 1 and any("期交所" in e for e in errs), errs)
 g.taifex, g.ust, g.yahoo = _orig
+
+# ---------- 財政部月初：當月檔案還不存在（2027-01-01 15:15 班一月檔案 404，舊版整組中斷、連十二月也沒讀） ----------
+import importlib as _il
+import urllib.error as _ue
+g = _il.reload(g)   # 前面的測試把 g.ust、g.yahoo 等換成假的，這裡要測真的 ust() 與 get_text()
+_ust_orig = (g.get_text, g.ust)
+DEC = [("2026-12-30", {"BC_2YEAR": "4.97", "BC_10YEAR": "5.20", "BC_30YEAR": "5.58"}), ("2026-12-31", {"BC_2YEAR": "4.98", "BC_10YEAR": "5.21", "BC_30YEAR": "5.59"})]
+asked = []
+
+
+def fake_ust(answers):
+    def f(url, tries=3):
+        m = url.rsplit("=", 1)[1]
+        asked.append(m)
+        a = answers.get(m, feed([]))
+        if isinstance(a, Exception):
+            raise a
+        return a
+    return f
+
+
+def h(code, m="202701"):
+    return g.HttpError(f"{g.UST}{m}: HTTPError: HTTP Error {code}", code)
+
+
+def try_ust(now, answers):
+    asked.clear()
+    g.get_text = fake_ust(answers)
+    try:
+        return g.ust(now), None
+    except Exception as e:  # noqa: BLE001
+        return None, e
+
+
+r, e = try_ust(at("2027-01-01T15:16"), {"202701": h(404), "202612": feed(DEC)})
+ok("元旦 15:15（紐約 1/1）：一月 404 放行，照樣讀十二月", e is None and r and max(r) == "2026-12-31" and asked[:2] == ["202701", "202612"], (e, asked))
+r, e = try_ust(at("2027-01-05T07:15"), {"202701": h(404), "202612": feed(DEC)})
+ok("台北 1/5 07:15（紐約 1/4 18:15，本月第一個交易日當天）：一月 404 放行", e is None and max(r) == "2026-12-31", e)
+r, e = try_ust(at("2027-01-05T15:15"), {"202701": h(404), "202612": feed(DEC)})
+ok("台北 1/5 15:15（紐約 1/5，1/4 已過）：一月 404 照樣失敗", isinstance(e, g.HttpError) and e.code == 404, e)
+r, e = try_ust(at("2027-01-01T15:16"), {"202701": h(404), "202612": h(404, "202612")})
+ok("上個月的檔案 404：照樣失敗", isinstance(e, g.HttpError) and "202612" in str(e), e)
+r, e = try_ust(at("2027-01-01T15:16"), {"202701": h(500), "202612": feed(DEC)})
+ok("當月 500：照樣失敗", isinstance(e, g.HttpError) and e.code == 500, e)
+r, e = try_ust(at("2027-01-01T15:16"), {"202701": RuntimeError("URLError: timed out"), "202612": feed(DEC)})
+ok("當月連線逾時：照樣失敗", isinstance(e, RuntimeError) and "timed out" in str(e), e)
+bad_xml = feed([]).replace("<feed", "<feed").replace("</feed>", '<entry><content type="application/xml"><m:properties><d:X>1</d:X></m:properties></content></entry></feed>')
+r, e = try_ust(at("2027-01-01T15:16"), {"202701": bad_xml, "202612": feed(DEC)})
+ok("當月格式改了（沒有 NEW_DATE）：照樣失敗", e is not None and "NEW_DATE" in str(e), e)
+r, e = try_ust(at("2027-01-01T15:16"), {"202612": feed(DEC)})
+ok("當月是空 XML（200）：照舊接受", e is None and max(r) == "2026-12-31", e)
+
+
+def real_get_text_404(url, tries=3):
+    raise _ue.HTTPError(url, 404, "Not Found", {}, None)
+
+
+g.urllib.request.urlopen, _uo = (lambda req, timeout=40: (_ for _ in ()).throw(_ue.HTTPError(req.full_url, 404, "Not Found", {}, None))), g.urllib.request.urlopen
+try:
+    _ust_orig[0](g.UST + "202701", tries=1)
+    e = None
+except Exception as ex:  # noqa: BLE001
+    e = ex
+g.urllib.request.urlopen = _uo
+ok("get_text 遇到 HTTP 404：丟出帶狀態碼的 HttpError", isinstance(e, g.HttpError) and e.code == 404, e)
+
+g.get_text = fake_ust({"202701": h(404), "202612": feed(DEC)})
+prev = json.loads((Path(__file__).resolve().parent.parent / "data" / "global.json").read_text(encoding="utf-8"))
+_sv = (g.yahoo, g.taifex, g.BUDGET)
+g.yahoo = lambda sym, kind, dec, now: (_ for _ in ()).throw(RuntimeError("測試不抓 Yahoo"))
+g.taifex = lambda now: (_ for _ in ()).throw(RuntimeError("測試不抓期交所"))
+g.BUDGET = 0
+out, errs = g.build(at("2027-01-01T15:16"), prev, lambda *a: None)
+us10 = next(x for x in out["items"] if x["k"] == "us10y")
+ok("元旦 15:15 整體：美債沒有錯誤、日期 12/31、落後 0 天、不讓流程失敗", "err" not in us10 and us10["date"] == "2026-12-31" and us10["lag"] == 0 and not any("財政部" in x for x in errs), ({k: us10.get(k) for k in ("date", "lag", "err")}, errs))
+out, errs = g.build(at("2027-01-05T07:15"), prev, lambda *a: None)
+us10 = next(x for x in out["items"] if x["k"] == "us10y")
+ok("台北 1/5 07:15 整體：放行、標落後 1 天、不失敗", "err" not in us10 and us10["lag"] == 1 and not any("財政部" in x for x in errs), ({k: us10.get(k) for k in ("date", "lag")}, errs))
+g.yahoo, g.taifex, g.BUDGET = _sv
+g.get_text, g.ust = _ust_orig
 sys.exit(bad)

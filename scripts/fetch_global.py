@@ -15,6 +15,7 @@ import json
 import math
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -128,6 +129,13 @@ def yahoo(sym, kind, dec, now):
     return s, prov, (res["meta"].get("shortName") if kind == "fut" else None)
 
 
+class HttpError(RuntimeError):
+    """get_text 最後一次是 HTTP 錯誤：保留狀態碼，呼叫端才分得出 404 和其他錯誤"""
+    def __init__(self, msg, code):
+        super().__init__(msg)
+        self.code = code
+
+
 def get_text(url, tries=3):
     last = None
     for i in range(tries):
@@ -137,7 +145,10 @@ def get_text(url, tries=3):
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(2 * (i + 1))
-    raise RuntimeError(f"{url}: {type(last).__name__}: {last}")
+    msg = f"{url}: {type(last).__name__}: {last}"
+    if isinstance(last, urllib.error.HTTPError):
+        raise HttpError(msg, last.code)
+    raise RuntimeError(msg)
 
 
 def ust_rows(xml):
@@ -153,10 +164,29 @@ def ust_rows(xml):
     return out
 
 
+def ust_month_may_be_empty(now):
+    """財政部當月的檔案可以還不存在（回 404）：本月還沒有「紐約今天以前」的美國交易日。
+    2027-01-01 元旦整個一月都還沒有交易日，財政部一月檔案回 404，舊版整組中斷、連十二月也沒讀，每班都失敗。
+    本月第一個交易日當天（例如台北 1/5 07:15＝紐約 1/4 18:15）也放行，財政部可能還沒公布；
+    從隔天起一月檔案一定要有，404 照樣失敗"""
+    ny = now.astimezone(NY).date()
+    d = ny.replace(day=1)
+    while d < ny:
+        if not us_off(d) and d.weekday() < 5:
+            return False
+        d += timedelta(days=1)
+    return True
+
+
 def ust(now):
     m, rows = now.astimezone(NY).date().replace(day=1), {}
-    for _ in range(UST_MONTHS):
-        rows.update(ust_rows(get_text(f"{UST}{m:%Y%m}")))
+    for i in range(UST_MONTHS):
+        try:
+            rows.update(ust_rows(get_text(f"{UST}{m:%Y%m}")))
+        except HttpError as e:
+            # 只放行「當月」的 404；上個月以前的檔案、其他狀態碼、連線錯誤、格式改變都照樣丟出
+            if not (i == 0 and e.code == 404 and ust_month_may_be_empty(now)):
+                raise
         m = (m - timedelta(days=1)).replace(day=1)
         time.sleep(fetch_world.GAP)
     if not rows:
