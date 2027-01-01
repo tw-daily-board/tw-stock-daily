@@ -181,4 +181,50 @@ g.update = boom
 fd.is_trading_day = lambda d: True
 e = run(MODE="pre")
 ok("程式例外也不會安靜略過", "國際行情未更新" in (e or ""), e)
+
+# ---------- 台股休市日：期交所參考匯率已是最新就不連線（2027-01-01 元旦 07:15 班期交所回 403 整班失敗） ----------
+import copy as _copy
+real = json.loads((Path(__file__).resolve().parent.parent / "data" / "global.json").read_text(encoding="utf-8"))
+_orig = (g.taifex, g.ust, g.yahoo)
+hits = []
+
+
+def _tx403(now):
+    hits.append(now)
+    raise RuntimeError("fetch failed: https://www.taifex.com.tw/cht/3/dailyFXRateDown: HTTPError: HTTP Error 403: Forbidden")
+
+
+def _no_ust(now):
+    raise RuntimeError("測試不抓財政部")
+
+
+g.taifex = _tx403
+g.ust = _no_ust
+g.yahoo = lambda sym, kind, dec, now: (_ for _ in ()).throw(RuntimeError("測試不抓 Yahoo"))
+prev = _copy.deepcopy(real)
+for it in prev["items"]:
+    if it["src"] == "期交所參考匯率":
+        it["date"] = "2026-12-31"
+        it["err"] = "RuntimeError: 上一班的 403"
+warn_log = []
+g.BUDGET = 0
+out, errs = g.build(at("2027-01-01T07:16"), prev, lambda *a: warn_log.append(a))
+cny = next(x for x in out["items"] if x["k"] == "usdcny")
+ok("元旦（12/31 之後沒有台股交易日）：不連期交所", hits == [], len(hits))
+ok("元旦：美元／人民幣沿用 12/31、拿掉上一班的錯誤、落後 0 天", cny["date"] == "2026-12-31" and "err" not in cny and cny["lag"] == 0, {k: cny.get(k) for k in ("date", "err", "lag")})
+ok("元旦：不因期交所讓流程失敗", not any("期交所" in e for e in errs), errs)
+out, errs = g.build(at("2027-01-03T21:00"), prev, lambda *a: None)
+ok("週日也不連期交所", hits == [])
+out, errs = g.build(at("2027-01-04T17:00"), prev, lambda *a: None)
+cny = next(x for x in out["items"] if x["k"] == "usdcny")
+ok("1/4 交易日：照常連期交所", len(hits) == 1)
+ok("1/4 交易日期交所 403：照樣大聲失敗、數值沿用 12/31", any("期交所參考匯率全部抓不到" in e for e in errs) and cny.get("err") and cny["date"] == "2026-12-31", errs)
+prev2 = _copy.deepcopy(prev)
+for it in prev2["items"]:
+    if it["src"] == "期交所參考匯率":
+        it["date"] = "2026-12-30"
+hits.clear()
+out, errs = g.build(at("2027-01-01T07:16"), prev2, lambda *a: None)
+ok("上一版停在 12/30（少了 12/31）：休市日也要去抓，抓不到照樣失敗", len(hits) == 1 and any("期交所" in e for e in errs), errs)
+g.taifex, g.ust, g.yahoo = _orig
 sys.exit(bad)
