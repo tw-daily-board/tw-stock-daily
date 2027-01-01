@@ -83,6 +83,14 @@ def us_off(d):
     return not fetch_stats.us_trading_day(d)
 
 
+def taifex_current(old, today):
+    """期交所項目上一版都有日期，而且那天之後到 today（含）都不是台股交易日：不會有新資料"""
+    ps = [old.get(i[0]) for i in ITEMS if i[4] == "taifex"]
+    if not ps or any(not p or not p.get("date") or p.get("series") is None for p in ps):
+        return False
+    return all(lag_days(date.fromisoformat(p["date"]), today, tw_off) == 0 for p in ps)
+
+
 def tw_off(d):
     import tw_holidays   # 只讀存檔；fetch_data.py 每次開始都會更新這份假日表
     return d.isoformat() in tw_holidays._load()[0]
@@ -217,7 +225,12 @@ def build(now, prev, warn):
     old = {x["k"]: x for x in (prev or {}).get("items", [])}
     at, done = now.astimezone(TW).isoformat(timespec="seconds"), last_done(now)
     raw, items, errs = {}, [], []
+    # 期交所參考匯率只在台股交易日公布：上一版的日期之後（到今天為止）沒有台股交易日，就不會有新資料，不連線、沿用上一版。
+    # 2027-01-01 元旦 07:15 休市班去抓，期交所回 403，整班失敗並發通知，其實上一版 12/31 已是最新
+    tw_keep = taifex_current(old, now.astimezone(TW).date())
     for src, fn in (("ust", ust), ("taifex", taifex)):
+        if src == "taifex" and tw_keep:
+            continue
         try:
             raw[src] = fn(now)
         except Exception as e:  # noqa: BLE001
@@ -226,6 +239,11 @@ def build(now, prev, warn):
     for k, g, name, note, src, sym, dec, kind in ITEMS:
         it = {"k": k, "g": g, "name": name, "note": note, "src": SRC_NAME[src], "sym": sym if src == "yahoo" else "", "dec": dec, "kind": kind}
         p = old.get(k)
+        if src == "taifex" and tw_keep:
+            it = {kk: v for kk, v in p.items() if kk not in ("err", "err_at")}   # 已是最新的一天：照舊，不算失敗
+            it["lag"] = 0
+            items.append((src, it))
+            continue
         try:
             prov, contract = False, None
             if src == "yahoo":
