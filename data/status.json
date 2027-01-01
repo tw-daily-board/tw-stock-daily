@@ -1,7 +1,7 @@
 {
- "at": "2027-01-01T15:16:58+08:00",
- "slot": "fut",
- "ok": false,
- "error": "RuntimeError: 來源抓取失敗、已沿用舊資料：國際行情：美國財政部全部抓不到：RuntimeError: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_val",
- "run": "https://github.com/tw-daily-board/tw-stock-daily/actions/runs/53105600923"
+ "at": "2027-01-01T17:01:32+08:00",
+ "slot": "stock",
+ "ok": true,
+ "error": null,
+ "run": "https://github.com/tw-daily-board/tw-stock-daily/actions/runs/53116449493"
 }
